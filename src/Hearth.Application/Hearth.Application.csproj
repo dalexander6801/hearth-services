@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Hearth.Domain\Hearth.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- For options, logging, hosting and DI abstractions without separate package references. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,124 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.SignalR.Client;
+
+namespace Hearth.Api.Tests;
+
+/// <summary>The whole application in memory, on simulated integrations and with no network.</summary>
+public sealed class HearthApp : WebApplicationFactory<Program>
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        builder.UseSetting("Weather:Provider", "simulated");
+        builder.UseSetting("Commute:AlwaysActive", "true");
+    }
+}
+
+// These pin the wire contract that hearth-ui/src/api/types.ts describes.
+public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static async Task<JsonElement> StateAsync(HttpClient client) =>
+        await client.GetFromJsonAsync<JsonElement>("/api/state", Ct);
+
+    [Fact]
+    public async Task State_has_every_slice_in_camel_case_with_enums_as_text()
+    {
+        var state = await StateAsync(app.CreateClient());
+
+        state.EnumerateObject().Select(p => p.Name).ShouldBe(
+            ["lights", "plugs", "media", "weather", "commute", "calendar", "climate", "door", "timers", "routines", "system"]);
+        state.GetProperty("media").GetProperty("repeat").GetString().ShouldBe("off");
+        state.GetProperty("media").GetProperty("devices")[0].GetProperty("kind").GetString().ShouldBe("speaker");
+        state.GetProperty("climate").GetProperty("action").GetString().ShouldBe("heating");
+        state.GetProperty("door").GetProperty("lastEventKind").GetString().ShouldBe("person");
+        state.GetProperty("system").GetProperty("integrations")[0].GetProperty("status").GetString().ShouldBe("simulated");
+        state.GetProperty("lights").GetProperty("rooms")[0].GetProperty("activeSceneId").GetString().ShouldBe("living-room:relax");
+        state.GetProperty("commute").GetProperty("routes").GetArrayLength().ShouldBe(2);
+        state.GetProperty("routines").GetProperty("routines").GetArrayLength().ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task Commands_answer_204_and_unknown_targets_404()
+    {
+        var client = app.CreateClient();
+
+        (await client.PostAsJsonAsync("/api/lights/rooms/bedroom", new { brightness = 40 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsJsonAsync("/api/lights/rooms/attic", new { on = true }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.PostAsJsonAsync("/api/plugs/desk-fan", new { on = true }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsync("/api/media/next", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsync("/api/media/dance", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.PostAsJsonAsync("/api/media/volume", new { volume = 20 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsJsonAsync("/api/media/device", new { deviceId = "garage" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.PostAsJsonAsync("/api/climate", new { targetF = 71 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsJsonAsync("/api/timers", new { durationSec = 0 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.PostAsync("/api/routines/nope/run", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        var state = await StateAsync(client);
+        var bedroom = state.GetProperty("lights").GetProperty("rooms").EnumerateArray().Single(r => r.GetProperty("id").GetString() == "bedroom");
+        bedroom.GetProperty("on").GetBoolean().ShouldBeTrue();
+        bedroom.GetProperty("brightness").GetInt32().ShouldBe(40);
+        state.GetProperty("media").GetProperty("volume").GetInt32().ShouldBe(20);
+        state.GetProperty("climate").GetProperty("targetF").GetDouble().ShouldBe(71);
+    }
+
+    [Fact]
+    public async Task A_timer_can_be_added_and_removed()
+    {
+        var client = app.CreateClient();
+
+        (await client.PostAsJsonAsync("/api/timers", new { label = "Tea", durationSec = 180 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var timer = (await StateAsync(client)).GetProperty("timers").GetProperty("timers").EnumerateArray().Single(t => t.GetProperty("label").GetString() == "Tea");
+        timer.GetProperty("durationSec").GetInt32().ShouldBe(180);
+
+        var id = timer.GetProperty("id").GetString();
+        (await client.DeleteAsync($"/api/timers/{id}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.DeleteAsync($"/api/timers/{id}", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task The_hub_gives_a_snapshot_and_then_pushes_each_changed_slice()
+    {
+        var client = app.CreateClient();
+        await using var hub = new HubConnectionBuilder()
+            .WithUrl(new Uri(app.Server.BaseAddress, "hub/home"), options => options.HttpMessageHandlerFactory = _ => app.Server.CreateHandler())
+            .Build();
+        var pushes = new List<(string Name, JsonElement Value)>();
+        var plugsPushed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        // The .NET client matches method names exactly; the JavaScript client the panel uses ignores case.
+        hub.On<string, JsonElement>("SliceChanged", (name, value) =>
+        {
+            lock (pushes)
+            {
+                pushes.Add((name, value));
+            }
+
+            if (name == "plugs")
+            {
+                plugsPushed.TrySetResult();
+            }
+        });
+        await hub.StartAsync(Ct);
+
+        var snapshot = await hub.InvokeAsync<JsonElement>("GetState", Ct);
+        snapshot.GetProperty("lights").GetProperty("rooms").GetArrayLength().ShouldBe(6);
+        snapshot.GetProperty("climate").GetProperty("mode").GetString().ShouldBe("heat");
+
+        (await client.PostAsJsonAsync("/api/plugs/coffee-maker", new { on = true }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        await plugsPushed.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+
+        JsonElement plugs;
+        lock (pushes)
+        {
+            plugs = pushes.Last(p => p.Name == "plugs").Value;
+        }
+
+        var coffee = plugs.GetProperty("plugs").EnumerateArray().Single(p => p.GetProperty("id").GetString() == "coffee-maker");
+        coffee.GetProperty("on").GetBoolean().ShouldBeTrue();
+        coffee.GetProperty("watts").GetDouble().ShouldBe(950);
+    }
+}

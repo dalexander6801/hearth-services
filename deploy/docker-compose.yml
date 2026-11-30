@@ -1,0 +1,21 @@
+# Runs on the Pi from /opt/hearth/hearth-services/deploy, with hearth-ui checked out beside
+# hearth-services. deploy.ps1 puts both there and runs `docker compose up -d --build`.
+# Not yet run on a Pi.
+services:
+  services:
+    build: ..
+    restart: unless-stopped
+    env_file:
+      - path: /opt/hearth/.env
+        required: false
+    # Host networking so the API can reach the Hue bridge and other LAN devices directly.
+    network_mode: host
+    environment:
+      ASPNETCORE_URLS: http://127.0.0.1:5210
+
+  ui:
+    build: ../../hearth-ui
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - services

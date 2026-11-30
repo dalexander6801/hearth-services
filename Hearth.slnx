@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Hearth.Domain/Hearth.Domain.csproj" />
+    <Project Path="src/Hearth.Application/Hearth.Application.csproj" />
+    <Project Path="src/Hearth.Infrastructure/Hearth.Infrastructure.csproj" />
+    <Project Path="src/Hearth.Api/Hearth.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Hearth.Application.Tests/Hearth.Application.Tests.csproj" />
+    <Project Path="tests/Hearth.Infrastructure.Tests/Hearth.Infrastructure.Tests.csproj" />
+    <Project Path="tests/Hearth.Api.Tests/Hearth.Api.Tests.csproj" />
+  </Folder>
+</Solution>

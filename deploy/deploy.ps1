@@ -1,0 +1,45 @@
+<#
+.SYNOPSIS
+  Ships the committed state of hearth-services and hearth-ui to the Pi and restarts the panel.
+
+.DESCRIPTION
+  Sends `git archive HEAD` of each repo over SSH, builds the containers on the Pi and reloads
+  the kiosk browser. Uncommitted changes are not deployed. Needs key-based SSH to the Pi and
+  pi/provision.sh to have been run there once.
+
+  Not yet run against a Pi.
+
+.EXAMPLE
+  .\deploy\deploy.ps1 -PiHost hearth.local
+#>
+param(
+    [Parameter(Mandatory)] [string] $PiHost,
+    [string] $User = 'pi',
+    [string] $UiRepo = (Join-Path $PSScriptRoot '..\..\hearth-ui')
+)
+
+$ErrorActionPreference = 'Stop'
+$servicesRepo = Resolve-Path (Join-Path $PSScriptRoot '..')
+$uiRepo = Resolve-Path $UiRepo
+$target = "$User@$PiHost"
+
+function Send-Repo([string] $repo, [string] $name) {
+    Write-Host "Sending $name..."
+    $archive = Join-Path ([IO.Path]::GetTempPath()) "$name.tar"
+    git -C $repo archive --format=tar -o $archive HEAD
+    if ($LASTEXITCODE -ne 0) { throw "git archive failed for $name" }
+    scp -q $archive "${target}:/tmp/$name.tar"
+    if ($LASTEXITCODE -ne 0) { throw "scp failed for $name" }
+    ssh $target "rm -rf /opt/hearth/$name && mkdir -p /opt/hearth/$name && tar -xf /tmp/$name.tar -C /opt/hearth/$name && rm /tmp/$name.tar"
+    if ($LASTEXITCODE -ne 0) { throw "unpack failed for $name" }
+    Remove-Item $archive
+}
+
+Send-Repo $servicesRepo 'hearth-services'
+Send-Repo $uiRepo 'hearth-ui'
+
+Write-Host 'Building and restarting on the Pi (the first build takes several minutes)...'
+ssh $target 'cd /opt/hearth/hearth-services/deploy && docker compose up -d --build && sudo systemctl restart hearth-kiosk'
+if ($LASTEXITCODE -ne 0) { throw 'remote build or restart failed' }
+
+Write-Host 'Deployed.'

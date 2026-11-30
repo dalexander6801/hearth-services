@@ -512,6 +512,26 @@ Persistent left rail with five destinations, plus sheets that slide over the cur
 
 ---
 
+## 11. Answers received (2026-11-30)
+
+| Topic | Answer | Effect on the plan |
+|---|---|---|
+| Pi RAM | 8 GB | Enough for Home Assistant on the Pi |
+| Screen | EVICIV 15.6" touch, 1 mini-HDMI, 2 USB-C, 3.5 mm, glossy IPS, 350 nits, ports on left edge | Compatible. Needs micro-HDMI to mini-HDMI cable, own power supply, right-angle plugs. Linux touch, power-loss behavior, DDC/CI and VESA still to test |
+| Orientation | Landscape | As planned |
+| Spotify | Premium; panel controls other speakers only | #23 not needed for the panel itself |
+| Speakers | Sonos in one room; a Bluetooth device in another | Sonos works via Spotify Connect. Bluetooth room needs Pi pairing (#23) or a Connect streamer |
+| Thermostat | Nest | Via Home Assistant: Google Device Access ($5 one-time) or Matter on newer models |
+| Cameras | Ring | Home Assistant Ring integration, cloud-based. Doorbell popup yes, live grid best-effort |
+| Home Assistant | Not running today | Added as first v2 item |
+| Commute | Two work destinations in Richmond, VA; both leave between 6 and 9 a.m. Addresses live in local config, not in git | About 72 route requests/day. Free on TomTom and also within Google's free tier |
+| Voice | Google Assistant speakers in the house; interested in local transcription (Parakeet) | Existing Google speakers cover voice for Hue, Nest and Sonos now. Local voice stays Stretch, starting with a push-to-talk button |
+| GitHub | Private remotes | Local commits and `origin` set; remote repos not yet created |
+
+Still open: plug brand and model, calendar provider, visual concept, feature approval, Nest model, Bluetooth device details, home starting point for routes.
+
+---
+
 ## Sources
 
 - [Google Maps Platform pricing](https://developers.google.com/maps/billing-and-pricing/pricing)

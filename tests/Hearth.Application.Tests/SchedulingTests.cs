@@ -1,0 +1,119 @@
+using Hearth.Domain;
+
+namespace Hearth.Application.Tests;
+
+public class SchedulingTests
+{
+    private static readonly TimeSpan Eastern = TimeSpan.FromHours(-5);
+
+    // 2026-11-30 is a Monday.
+    [Theory]
+    [InlineData(30, 5, 59, false)]
+    [InlineData(30, 6, 0, true)]
+    [InlineData(30, 8, 59, true)]
+    [InlineData(30, 9, 0, false)]
+    [InlineData(28, 7, 30, false)] // Saturday
+    public void Commute_is_active_on_weekday_mornings_only(int day, int hour, int minute, bool expected)
+    {
+        var now = new DateTimeOffset(2026, 11, day, hour, minute, 0, Eastern);
+
+        CommuteSchedule.IsActive(new CommuteOptions(), now).ShouldBe(expected);
+    }
+
+    [Fact]
+    public void Always_active_overrides_the_window()
+    {
+        var saturdayNight = new DateTimeOffset(2026, 11, 28, 22, 0, 0, Eastern);
+
+        CommuteSchedule.IsActive(new CommuteOptions { AlwaysActive = true }, saturdayNight).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_timer_ends_its_duration_after_now_and_can_be_removed()
+    {
+        var store = new StateStore();
+        var clock = new FixedTime(new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero));
+        var timers = new TimerService(store, clock);
+
+        var timer = timers.Add("  Coffee ", 240);
+
+        timer.ShouldNotBeNull();
+        timer.Label.ShouldBe("Coffee");
+        timer.EndsAt.ShouldBe(clock.GetUtcNow().AddMinutes(4));
+        store.Current.Timers.Timers.ShouldBe([timer]);
+
+        timers.Remove(timer.Id).ShouldBeTrue();
+        timers.Remove(timer.Id).ShouldBeFalse();
+        store.Current.Timers.Timers.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    [InlineData(TimerService.MaxDurationSec + 1)]
+    public void A_timer_with_an_impossible_duration_is_refused(int durationSec)
+    {
+        var timers = new TimerService(new StateStore(), TimeProvider.System);
+
+        timers.Add("x", durationSec).ShouldBeNull();
+    }
+
+    [Fact]
+    public void Timers_are_capped()
+    {
+        var timers = new TimerService(new StateStore(), TimeProvider.System);
+        for (var i = 0; i < TimerService.MaxTimers; i++)
+        {
+            timers.Add(null, 60).ShouldNotBeNull();
+        }
+
+        timers.Add(null, 60).ShouldBeNull();
+    }
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}
+
+public class WeatherHeadlineTests
+{
+    private static readonly TimeZoneInfo Zone = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+    private static readonly DateTimeOffset Noon = new(2026, 11, 30, 12, 0, 0, TimeSpan.FromHours(-5));
+    private static readonly DailyForecast[] Today = [new(new DateOnly(2026, 11, 30), 48.4, 36, "Partly cloudy", 2)];
+
+    [Fact]
+    public void Says_when_rain_is_due()
+    {
+        var hourly = Hours((2, 10), (2, 20), (61, 30), (61, 70), (63, 80));
+
+        WeatherHeadline.Build(new WeatherNow(41, "Partly cloudy", 2), hourly, Today, Zone).ShouldBe("Rain starts around 3 pm.");
+    }
+
+    [Fact]
+    public void Says_snow_when_it_is_snow()
+    {
+        var hourly = Hours((3, 10), (73, 80));
+
+        WeatherHeadline.Build(new WeatherNow(30, "Overcast", 3), hourly, Today, Zone).ShouldBe("Snow starts around 1 pm.");
+    }
+
+    [Fact]
+    public void Says_when_rain_will_ease_if_it_is_raining_now()
+    {
+        var hourly = Hours((63, 90), (61, 60), (3, 20));
+
+        WeatherHeadline.Build(new WeatherNow(44, "Rain", 63), hourly, Today, Zone).ShouldBe("Rain eases around 2 pm.");
+    }
+
+    [Fact]
+    public void Falls_back_to_conditions_and_the_high_on_a_dry_day()
+    {
+        var hourly = Hours((2, 10), (1, 5));
+
+        WeatherHeadline.Build(new WeatherNow(41, "Partly cloudy", 2), hourly, Today, Zone).ShouldBe("Partly cloudy. High 48°.");
+    }
+
+    private static List<HourlyForecast> Hours(params (int Code, int Chance)[] hours) =>
+        [.. hours.Select((h, i) => new HourlyForecast(Noon.AddHours(i).ToUniversalTime(), 40, h.Chance, h.Code))];
+}

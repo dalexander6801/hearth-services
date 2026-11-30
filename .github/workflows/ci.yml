@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore Hearth.slnx
+
+      - name: Build
+        run: dotnet build Hearth.slnx --no-restore --configuration Release
+
+      # The tests run on simulated integrations and make no network calls.
+      - name: Test
+        run: dotnet test --no-build --configuration Release

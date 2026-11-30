@@ -1,0 +1,75 @@
+using Hearth.Application;
+using Hearth.Infrastructure.Hue;
+using Hearth.Infrastructure.Simulated;
+using Hearth.Infrastructure.Traffic;
+using Hearth.Infrastructure.Weather;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace Hearth.Infrastructure;
+
+public static class ServiceCollectionExtensions
+{
+    /// <summary>
+    /// Registers one provider per integration: the real adapter when its settings are present,
+    /// otherwise a simulated one, so the panel always has a complete home to show.
+    /// </summary>
+    public static IServiceCollection AddHearthInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        services.Configure<WeatherOptions>(configuration.GetSection(WeatherOptions.Section));
+        services.Configure<HueOptions>(configuration.GetSection(HueOptions.Section));
+        services.Configure<TomTomOptions>(configuration.GetSection(TomTomOptions.Section));
+
+        var hue = configuration.GetSection(HueOptions.Section).Get<HueOptions>() ?? new HueOptions();
+        if (hue.IsConfigured)
+        {
+            services.AddHttpClient(HueLighting.HttpClientName, client =>
+                {
+                    client.BaseAddress = new Uri($"https://{hue.BridgeAddress}/");
+                    client.DefaultRequestHeaders.Add("hue-application-key", hue.AppKey);
+                    // The event stream stays open indefinitely; individual commands set their own deadline.
+                    client.Timeout = Timeout.InfiniteTimeSpan;
+                })
+                .ConfigurePrimaryHttpMessageHandler(() => HueLighting.CreateHandler(hue));
+            services.AddProvider<ILightingProvider, HueLighting>();
+        }
+        else
+        {
+            services.AddProvider<ILightingProvider, SimulatedLighting>();
+        }
+
+        services.AddProvider<IPlugProvider, SimulatedPlugs>();
+        services.AddProvider<IMediaProvider, SimulatedMedia>();
+        services.AddProvider<IClimateProvider, SimulatedClimate>();
+        services.AddHostedService<SimulatedHousehold>();
+
+        services.AddHttpClient(OpenMeteoWeather.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
+        services.AddHostedService<OpenMeteoWeather>();
+
+        var tomTom = configuration.GetSection(TomTomOptions.Section).Get<TomTomOptions>() ?? new TomTomOptions();
+        if (tomTom.IsConfigured)
+        {
+            services.AddHttpClient(TomTomCommute.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
+            services.AddHostedService<TomTomCommute>();
+        }
+        else
+        {
+            services.AddHostedService<SimulatedCommute>();
+        }
+
+        return services;
+    }
+
+    /// <summary>One instance serves as both the command port and the background worker that keeps its slice current.</summary>
+    private static void AddProvider<TPort, TProvider>(this IServiceCollection services)
+        where TPort : class
+        where TProvider : class, TPort, IHostedService
+    {
+        services.AddSingleton<TProvider>();
+        services.AddSingleton<TPort>(provider => provider.GetRequiredService<TProvider>());
+        services.AddHostedService(provider => provider.GetRequiredService<TProvider>());
+    }
+}

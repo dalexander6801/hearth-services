@@ -1,0 +1,82 @@
+using Hearth.Application;
+using Hearth.Domain;
+
+namespace Hearth.Api;
+
+public sealed record OnRequest(bool On);
+
+public sealed record VolumeRequest(int Volume);
+
+public sealed record DeviceRequest(string DeviceId);
+
+public sealed record TargetRequest(double TargetF);
+
+public sealed record TimerRequest(string? Label, int DurationSec);
+
+public static class Endpoints
+{
+    /// <summary>
+    /// Commands answer 204 and nothing else: the outcome reaches every panel as a state push, so
+    /// there is one path for "what changed" whether the change came from this panel, another one,
+    /// or a wall switch.
+    /// </summary>
+    public static void MapHearthApi(this WebApplication app)
+    {
+        var api = app.MapGroup("/api");
+
+        api.MapGet("/state", (StateStore store) => store.Current);
+
+        api.MapPost("/lights/rooms/{id}", async (string id, RoomCommand command, ILightingProvider lighting, CancellationToken ct) =>
+            Found(await lighting.SetRoomAsync(id, command, ct)));
+
+        api.MapPost("/lights/all", async (OnRequest request, ILightingProvider lighting, CancellationToken ct) =>
+        {
+            await lighting.SetAllAsync(request.On, ct);
+            return Results.NoContent();
+        });
+
+        api.MapPost("/plugs/{id}", async (string id, OnRequest request, IPlugProvider plugs, CancellationToken ct) =>
+            Found(await plugs.SetAsync(id, request.On, ct)));
+
+        api.MapPost("/media/volume", async (VolumeRequest request, IMediaProvider media, CancellationToken ct) =>
+        {
+            await media.SetVolumeAsync(request.Volume, ct);
+            return Results.NoContent();
+        });
+
+        api.MapPost("/media/device", async (DeviceRequest request, IMediaProvider media, CancellationToken ct) =>
+            Found(await media.TransferAsync(request.DeviceId, ct)));
+
+        // Taken as text because route binding matches enum names case-sensitively, and the wire form is lower case.
+        api.MapPost("/media/{action:alpha}", async (string action, IMediaProvider media, CancellationToken ct) =>
+        {
+            if (!Enum.TryParse<MediaAction>(action, ignoreCase: true, out var parsed))
+            {
+                return Results.NotFound();
+            }
+
+            await media.ControlAsync(parsed, ct);
+            return Results.NoContent();
+        });
+
+        api.MapPost("/climate", async (TargetRequest request, IClimateProvider climate, CancellationToken ct) =>
+        {
+            await climate.SetTargetAsync(request.TargetF, ct);
+            return Results.NoContent();
+        });
+
+        api.MapPost("/timers", (TimerRequest request, TimerService timers) =>
+            timers.Add(request.Label, request.DurationSec) is null
+                ? Results.Problem("The duration is out of range, or there are too many timers.", statusCode: StatusCodes.Status400BadRequest)
+                : Results.NoContent());
+
+        api.MapDelete("/timers/{id}", (string id, TimerService timers) => Found(timers.Remove(id)));
+
+        api.MapPost("/routines/{id}/run", async (string id, RoutineEngine routines, CancellationToken ct) =>
+            Found(await routines.RunAsync(id, ct)));
+
+        app.MapGet("/healthz", () => Results.Ok());
+    }
+
+    private static IResult Found(bool found) => found ? Results.NoContent() : Results.NotFound();
+}

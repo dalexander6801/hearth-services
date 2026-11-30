@@ -1,0 +1,31 @@
+# Shows the panel full-screen on the attached display: Cage (a single-window Wayland compositor)
+# running Chromium in kiosk mode. Restarts if either exits. Not yet run on a Pi.
+[Unit]
+Description=Hearth kiosk
+After=systemd-user-sessions.service plymouth-quit-wait.service docker.service getty@tty1.service
+Wants=dbus.socket systemd-logind.service
+Conflicts=getty@tty1.service
+
+[Service]
+User=kiosk
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=XDG_SESSION_TYPE=wayland
+# -s lets Ctrl+Alt+Fn switch to a console when a keyboard is attached for maintenance.
+ExecStart=/usr/bin/cage -s -- /usr/bin/chromium \
+  --kiosk --ozone-platform=wayland \
+  --no-first-run --noerrdialogs --disable-infobars --disable-session-crashed-bubble \
+  --disable-pinch --overscroll-history-navigation=0 --disable-features=Translate \
+  --autoplay-policy=no-user-gesture-required \
+  http://localhost:8080
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=graphical.target

@@ -1,0 +1,34 @@
+root = true
+
+[*]
+indent_style = space
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{cs,sql}]
+indent_size = 4
+
+[*.{json,props,csproj,sqlproj,slnx,xml}]
+indent_size = 2
+
+[*.cs]
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_style_var_for_built_in_types = true:suggestion
+csharp_style_var_when_type_is_apparent = true:suggestion
+dotnet_style_qualification_for_field = false:warning
+csharp_prefer_primary_constructors = true:suggestion
+dotnet_sort_system_directives_first = true
+
+# Library code doesn't run under a UI sync context; ConfigureAwait noise adds nothing here.
+dotnet_diagnostic.CA2007.severity = none
+# Domain and endpoint types are consumed in-process; this rule fights minimal APIs.
+dotnet_diagnostic.CA1515.severity = none
+# Error messages are user-facing English by design for now.
+dotnet_diagnostic.CA1303.severity = none
+# Guards against clashes with VB keywords; this code is only consumed from C#.
+dotnet_diagnostic.CA1716.severity = none
+# Result<T>.Success/Failure factories are the point of the Result pattern.
+dotnet_diagnostic.CA1000.severity = none
+# Test method names use underscores to read as sentences.
+dotnet_diagnostic.CA1707.severity = none
