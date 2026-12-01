@@ -527,8 +527,10 @@ Persistent left rail with five destinations, plus sheets that slide over the cur
 | Commute | Two work destinations in Richmond, VA; both leave between 6 and 9 a.m. Addresses live in local config, not in git | About 72 route requests/day. Free on TomTom and also within Google's free tier |
 | Voice | Google Assistant speakers in the house; interested in local transcription (Parakeet) | Existing Google speakers cover voice for Hue, Nest and Sonos now. Local voice stays Stretch, starting with a push-to-talk button |
 | GitHub | Private remotes | Local commits and `origin` set; remote repos not yet created |
+| Hue | Bridge BSB002, firmware API 1.78; 3 rooms, 7 lights (2026-12-01) | Paired; adapter verified on the real bridge |
+| Smart plugs | Two plugs in Google Home: "Closet", linked via Smart Life (Tuya), and a Gosund (also Tuya-based) that is offline (2026-12-01) | No direct adapter. Plugs come through Home Assistant's Tuya integration (v2); simulated until then |
 
-Still open: plug brand and model, calendar provider, visual concept, feature approval, Nest model, Bluetooth device details, home starting point for routes.
+Still open: calendar provider, visual concept, feature approval, Nest model, Bluetooth device details, home starting point for routes.
 
 ---
 

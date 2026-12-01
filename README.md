@@ -20,7 +20,7 @@ It listens on http://localhost:5210. With nothing configured, every integration 
 | Philips Hue | **Real** (API v2 + event stream), checked against a bridge. Simulated when not paired. | Run `deploy/hue-pair.ps1 -Bridge <ip>` and press the link button |
 | Traffic | TomTom adapter written, **not yet run with a key**. Simulated by default. | `TomTom:ApiKey`, origin and destination coordinates |
 | Spotify | Simulated. The real adapter follows a check of what Spotify's API currently allows. | n/a |
-| Smart plugs | Simulated, until the plug brand is chosen. | n/a |
+| Smart plugs | Simulated. Yours are Tuya (Smart Life), so they arrive through Home Assistant. | n/a |
 | Calendar, Nest, Ring | Simulated. Nest and Ring arrive through Home Assistant. | n/a |
 
 Settings are ordinary .NET configuration: `appsettings.json` for the non-secret defaults, environment variables for everything else (`Hue__AppKey=...`). [deploy/.env.example](deploy/.env.example) lists them. On a development PC, secrets can also go in .NET user secrets (`dotnet user-secrets --project src/Hearth.Api`), which live in your profile rather than the repo; the API reads them when it runs in Development, and the tests never do.
