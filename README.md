@@ -17,13 +17,13 @@ It listens on http://localhost:5210. With nothing configured, every integration 
 | Integration | State | To switch on the real one |
 |---|---|---|
 | Weather | **Real** (Open-Meteo, no key). Falls back to a stand-in forecast with no network. | Nothing. Set `Weather:Provider` to `simulated` to turn the network call off. |
-| Philips Hue | Adapter written (API v2 + event stream), **not yet run against a bridge**. Simulated by default. | `Hue:BridgeAddress`, `Hue:AppKey` |
+| Philips Hue | **Real** (API v2 + event stream), checked against a bridge. Simulated when not paired. | Run `deploy/hue-pair.ps1 -Bridge <ip>` and press the link button |
 | Traffic | TomTom adapter written, **not yet run with a key**. Simulated by default. | `TomTom:ApiKey`, origin and destination coordinates |
 | Spotify | Simulated. The real adapter follows a check of what Spotify's API currently allows. | n/a |
 | Smart plugs | Simulated, until the plug brand is chosen. | n/a |
 | Calendar, Nest, Ring | Simulated. Nest and Ring arrive through Home Assistant. | n/a |
 
-Settings are ordinary .NET configuration: `appsettings.json` for the non-secret defaults, environment variables for everything else (`Hue__AppKey=...`). [deploy/.env.example](deploy/.env.example) lists them.
+Settings are ordinary .NET configuration: `appsettings.json` for the non-secret defaults, environment variables for everything else (`Hue__AppKey=...`). [deploy/.env.example](deploy/.env.example) lists them. On a development PC, secrets can also go in .NET user secrets (`dotnet user-secrets --project src/Hearth.Api`), which live in your profile rather than the repo; the API reads them when it runs in Development, and the tests never do.
 
 The commute card only appears inside the commute window (weekdays 6 to 9 a.m. by default). Set `Commute:AlwaysActive` to `true` to see it at other times.
 
@@ -42,7 +42,7 @@ deploy/                   docker-compose, deploy.ps1, Pi provisioning and kiosk 
 - **State.** `StateStore` holds one immutable `HomeState`. Integrations update their slice; the store raises an event per changed slice.
 - **Realtime.** Panels connect to the SignalR hub at `/hub/home`, call `GetState` once, then receive `SliceChanged(name, value)` pushes.
 - **Commands.** `POST /api/...` returns 204. The result arrives as a push, the same way a change from a wall switch would.
-- **Routines.** A routine is a named list of actions (`Routines:Items` in configuration; four defaults otherwise). One integration failing does not stop the rest.
+- **Routines.** A routine is a named list of actions. Four built-in ones (Good morning, Leaving, All off, Goodnight) are followed by those in `Routines:Items` in `appsettings.json` (Dinner, Movie, Relax), which name Hue rooms and scenes as the Hue app shows them. A room or scene that doesn't exist is skipped, and one integration failing does not stop the rest.
 
 The API has no authentication yet. It is meant to listen on localhost behind the panel's own web server; do not expose port 5210 to the network.
 

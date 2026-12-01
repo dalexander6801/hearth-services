@@ -1,0 +1,1244 @@
+{
+ "errors": [],
+ "data": [
+  {
+   "id": "00000000-0000-4000-8000-000000000023",
+   "id_v1": "/scenes/PlKkSqI0TQkdrwm",
+   "actions": [
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000019",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 88.14
+      },
+      "color": {
+       "xy": {
+        "x": 0.2055,
+        "y": 0.1733
+       }
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000015",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 88.14
+      },
+      "color": {
+       "xy": {
+        "x": 0.516,
+        "y": 0.4401
+       }
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000017",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 88.14
+      },
+      "color": {
+       "xy": {
+        "x": 0.1593,
+        "y": 0.1341
+       }
+      }
+     }
+    }
+   ],
+   "palette": {
+    "color": [
+     {
+      "color": {
+       "xy": {
+        "x": 0.1593,
+        "y": 0.1341
+       }
+      },
+      "dimming": {
+       "brightness": 88.14
+      }
+     },
+     {
+      "color": {
+       "xy": {
+        "x": 0.1574,
+        "y": 0.2113
+       }
+      },
+      "dimming": {
+       "brightness": 100
+      }
+     },
+     {
+      "color": {
+       "xy": {
+        "x": 0.171,
+        "y": 0.3389
+       }
+      },
+      "dimming": {
+       "brightness": 88.14
+      }
+     },
+     {
+      "color": {
+       "xy": {
+        "x": 0.4215,
+        "y": 0.4895
+       }
+      },
+      "dimming": {
+       "brightness": 88.14
+      }
+     },
+     {
+      "color": {
+       "xy": {
+        "x": 0.516,
+        "y": 0.4401
+       }
+      },
+      "dimming": {
+       "brightness": 88.14
+      }
+     }
+    ],
+    "dimming": [],
+    "color_temperature": [
+     {
+      "color_temperature": {
+       "mirek": 370
+      },
+      "dimming": {
+       "brightness": 88.14
+      }
+     }
+    ],
+    "effects": [],
+    "effects_v2": []
+   },
+   "recall": {},
+   "metadata": {
+    "name": "Magneto",
+    "image": {
+     "rid": "00000000-0000-4000-8000-000000000024",
+     "rtype": "public_image"
+    },
+    "appdata": ""
+   },
+   "group": {
+    "rid": "00000000-0000-4000-8000-000000000009",
+    "rtype": "room"
+   },
+   "speed": 0.6111111,
+   "auto_dynamic": false,
+   "status": {
+    "active": "inactive",
+    "last_recall": "2025-11-09T13:48:38.741Z"
+   },
+   "last_actions_update": {
+    "source": "clip"
+   },
+   "type": "scene"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000025",
+   "id_v1": "/scenes/nWvY9-F72fivz9n",
+   "actions": [
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000019",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 48.62
+      },
+      "color": {
+       "xy": {
+        "x": 0.5286,
+        "y": 0.4069
+       }
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000015",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 48.62
+      },
+      "color": {
+       "xy": {
+        "x": 0.4786,
+        "y": 0.4497
+       }
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000017",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 48.62
+      },
+      "color": {
+       "xy": {
+        "x": 0.5973,
+        "y": 0.3602
+       }
+      }
+     }
+    }
+   ],
+   "palette": {
+    "color": [
+     {
+      "color": {
+       "xy": {
+        "x": 0.5973,
+        "y": 0.3602
+       }
+      },
+      "dimming": {
+       "brightness": 48.62
+      }
+     },
+     {
+      "color": {
+       "xy": {
+        "x": 0.5709,
+        "y": 0.3797
+       }
+      },
+      "dimming": {
+       "brightness": 48.62
+      }
+     },
+     {
+      "color": {
+       "xy": {
+        "x": 0.5286,
+        "y": 0.4069
+       }
+      },
+      "dimming": {
+       "brightness": 48.62
+      }
+     },
+     {
+      "color": {
+       "xy": {
+        "x": 0.4786,
+        "y": 0.4497
+       }
+      },
+      "dimming": {
+       "brightness": 48.62
+      }
+     },
+     {
+      "color": {
+       "xy": {
+        "x": 0.4377,
+        "y": 0.4579
+       }
+      },
+      "dimming": {
+       "brightness": 48.62
+      }
+     }
+    ],
+    "dimming": [],
+    "color_temperature": [
+     {
+      "color_temperature": {
+       "mirek": 417
+      },
+      "dimming": {
+       "brightness": 48.62
+      }
+     }
+    ],
+    "effects": [],
+    "effects_v2": []
+   },
+   "recall": {},
+   "metadata": {
+    "name": "Ibiza",
+    "image": {
+     "rid": "00000000-0000-4000-8000-000000000026",
+     "rtype": "public_image"
+    },
+    "appdata": ""
+   },
+   "group": {
+    "rid": "00000000-0000-4000-8000-000000000009",
+    "rtype": "room"
+   },
+   "speed": 0.6904761,
+   "auto_dynamic": false,
+   "status": {
+    "active": "inactive",
+    "last_recall": "2026-11-08T23:38:34.388Z"
+   },
+   "last_actions_update": {
+    "source": "clip"
+   },
+   "type": "scene"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000027",
+   "id_v1": "/scenes/83krTNBCwSQOA64",
+   "actions": [
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000019",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 100
+      },
+      "color_temperature": {
+       "mirek": 346
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000015",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 100
+      },
+      "color_temperature": {
+       "mirek": 346
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000017",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 100
+      },
+      "color_temperature": {
+       "mirek": 346
+      }
+     }
+    }
+   ],
+   "palette": {
+    "color": [],
+    "dimming": [],
+    "color_temperature": [
+     {
+      "color_temperature": {
+       "mirek": 346
+      },
+      "dimming": {
+       "brightness": 100
+      }
+     }
+    ],
+    "effects": [],
+    "effects_v2": []
+   },
+   "recall": {},
+   "metadata": {
+    "name": "Read",
+    "image": {
+     "rid": "00000000-0000-4000-8000-000000000028",
+     "rtype": "public_image"
+    },
+    "appdata": ""
+   },
+   "group": {
+    "rid": "00000000-0000-4000-8000-000000000009",
+    "rtype": "room"
+   },
+   "speed": 0.6031746,
+   "auto_dynamic": false,
+   "status": {
+    "active": "inactive",
+    "last_recall": "2026-11-14T12:24:14.687Z"
+   },
+   "last_actions_update": {
+    "source": "clip"
+   },
+   "type": "scene"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000029",
+   "id_v1": "/scenes/S6bIzFQlGfAfj2D",
+   "actions": [
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000016",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 100
+      },
+      "color_temperature": {
+       "mirek": 233
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000018",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 100
+      },
+      "color_temperature": {
+       "mirek": 233
+      }
+     }
+    }
+   ],
+   "palette": {
+    "color": [],
+    "dimming": [],
+    "color_temperature": [
+     {
+      "color_temperature": {
+       "mirek": 233
+      },
+      "dimming": {
+       "brightness": 100
+      }
+     }
+    ],
+    "effects": [],
+    "effects_v2": []
+   },
+   "recall": {},
+   "metadata": {
+    "name": "Concentrate",
+    "image": {
+     "rid": "00000000-0000-4000-8000-000000000030",
+     "rtype": "public_image"
+    },
+    "appdata": ""
+   },
+   "group": {
+    "rid": "00000000-0000-4000-8000-000000000005",
+    "rtype": "room"
+   },
+   "speed": 0.6031746,
+   "auto_dynamic": false,
+   "status": {
+    "active": "inactive"
+   },
+   "last_actions_update": {
+    "source": "clip"
+   },
+   "type": "scene"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000031",
+   "id_v1": "/scenes/78vLIvXKflIu5TH",
+   "actions": [
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000016",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 9.49
+      },
+      "color": {
+       "xy": {
+        "x": 0.561,
+        "y": 0.4042
+       }
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000018",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 9.49
+      },
+      "color": {
+       "xy": {
+        "x": 0.561,
+        "y": 0.4042
+       }
+      }
+     }
+    }
+   ],
+   "palette": {
+    "color": [
+     {
+      "color": {
+       "xy": {
+        "x": 0.561,
+        "y": 0.4042
+       }
+      },
+      "dimming": {
+       "brightness": 0
+      }
+     }
+    ],
+    "dimming": [],
+    "color_temperature": [],
+    "effects": [],
+    "effects_v2": []
+   },
+   "recall": {},
+   "metadata": {
+    "name": "Nightlight",
+    "image": {
+     "rid": "00000000-0000-4000-8000-000000000032",
+     "rtype": "public_image"
+    },
+    "appdata": ""
+   },
+   "group": {
+    "rid": "00000000-0000-4000-8000-000000000005",
+    "rtype": "room"
+   },
+   "speed": 0.6031746,
+   "auto_dynamic": false,
+   "status": {
+    "active": "inactive"
+   },
+   "last_actions_update": {
+    "source": "clip"
+   },
+   "type": "scene"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000033",
+   "id_v1": "/scenes/XFkAXzdjB4IGSvI",
+   "actions": [
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000016",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 34.78
+      },
+      "color": {
+       "xy": {
+        "x": 0.561,
+        "y": 0.4042
+       }
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000018",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 34.78
+      },
+      "color": {
+       "xy": {
+        "x": 0.561,
+        "y": 0.4042
+       }
+      }
+     }
+    }
+   ],
+   "palette": {
+    "color": [
+     {
+      "color": {
+       "xy": {
+        "x": 0.561,
+        "y": 0.4042
+       }
+      },
+      "dimming": {
+       "brightness": 34.78
+      }
+     }
+    ],
+    "dimming": [],
+    "color_temperature": [],
+    "effects": [],
+    "effects_v2": []
+   },
+   "recall": {},
+   "metadata": {
+    "name": "Rest",
+    "image": {
+     "rid": "00000000-0000-4000-8000-000000000034",
+     "rtype": "public_image"
+    },
+    "appdata": ""
+   },
+   "group": {
+    "rid": "00000000-0000-4000-8000-000000000005",
+    "rtype": "room"
+   },
+   "speed": 0.6031746,
+   "auto_dynamic": false,
+   "status": {
+    "active": "inactive"
+   },
+   "last_actions_update": {
+    "source": "clip"
+   },
+   "type": "scene"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000035",
+   "id_v1": "/scenes/-y-UV2f-erRG7tA",
+   "actions": [
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000020",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 9.49
+      },
+      "color": {
+       "xy": {
+        "x": 0.561,
+        "y": 0.4042
+       }
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000014",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 9.49
+      },
+      "color": {
+       "xy": {
+        "x": 0.561,
+        "y": 0.4042
+       }
+      }
+     }
+    }
+   ],
+   "palette": {
+    "color": [
+     {
+      "color": {
+       "xy": {
+        "x": 0.561,
+        "y": 0.4042
+       }
+      },
+      "dimming": {
+       "brightness": 0
+      }
+     }
+    ],
+    "dimming": [],
+    "color_temperature": [
+     {
+      "color_temperature": {
+       "mirek": 500
+      },
+      "dimming": {
+       "brightness": 0
+      }
+     }
+    ],
+    "effects": [],
+    "effects_v2": []
+   },
+   "recall": {},
+   "metadata": {
+    "name": "Nightlight",
+    "image": {
+     "rid": "00000000-0000-4000-8000-000000000032",
+     "rtype": "public_image"
+    },
+    "appdata": ""
+   },
+   "group": {
+    "rid": "00000000-0000-4000-8000-000000000001",
+    "rtype": "room"
+   },
+   "speed": 0.6031746,
+   "auto_dynamic": false,
+   "status": {
+    "active": "inactive"
+   },
+   "last_actions_update": {
+    "source": "clip"
+   },
+   "type": "scene"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000036",
+   "id_v1": "/scenes/vaiJnnfmk1Q8TJe",
+   "actions": [
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000019",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 37.94
+      },
+      "color": {
+       "xy": {
+        "x": 0.4777,
+        "y": 0.3856
+       }
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000015",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 37.94
+      },
+      "color": {
+       "xy": {
+        "x": 0.5321,
+        "y": 0.363
+       }
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000017",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 37.94
+      },
+      "color": {
+       "xy": {
+        "x": 0.5068,
+        "y": 0.3702
+       }
+      }
+     }
+    }
+   ],
+   "palette": {
+    "color": [
+     {
+      "color": {
+       "xy": {
+        "x": 0.4418,
+        "y": 0.3496
+       }
+      },
+      "dimming": {
+       "brightness": 37.94
+      }
+     },
+     {
+      "color": {
+       "xy": {
+        "x": 0.4658,
+        "y": 0.3667
+       }
+      },
+      "dimming": {
+       "brightness": 37.94
+      }
+     },
+     {
+      "color": {
+       "xy": {
+        "x": 0.4777,
+        "y": 0.3856
+       }
+      },
+      "dimming": {
+       "brightness": 37.94
+      }
+     },
+     {
+      "color": {
+       "xy": {
+        "x": 0.5077,
+        "y": 0.3696
+       }
+      },
+      "dimming": {
+       "brightness": 100
+      }
+     },
+     {
+      "color": {
+       "xy": {
+        "x": 0.5334,
+        "y": 0.3632
+       }
+      },
+      "dimming": {
+       "brightness": 100
+      }
+     }
+    ],
+    "dimming": [],
+    "color_temperature": [
+     {
+      "color_temperature": {
+       "mirek": 455
+      },
+      "dimming": {
+       "brightness": 37.94
+      }
+     }
+    ],
+    "effects": [],
+    "effects_v2": []
+   },
+   "recall": {},
+   "metadata": {
+    "name": "Silent night",
+    "image": {
+     "rid": "00000000-0000-4000-8000-000000000037",
+     "rtype": "public_image"
+    },
+    "appdata": ""
+   },
+   "group": {
+    "rid": "00000000-0000-4000-8000-000000000009",
+    "rtype": "room"
+   },
+   "speed": 0.6904761,
+   "auto_dynamic": false,
+   "status": {
+    "active": "inactive",
+    "last_recall": "2025-12-03T10:52:41.798Z"
+   },
+   "last_actions_update": {
+    "source": "clip"
+   },
+   "type": "scene"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000038",
+   "id_v1": "/scenes/KcY1Wn1l92JqDdv",
+   "actions": [
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000016",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 100
+      },
+      "color_temperature": {
+       "mirek": 156
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000018",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 100
+      },
+      "color_temperature": {
+       "mirek": 156
+      }
+     }
+    }
+   ],
+   "palette": {
+    "color": [],
+    "dimming": [],
+    "color_temperature": [
+     {
+      "color_temperature": {
+       "mirek": 156
+      },
+      "dimming": {
+       "brightness": 100
+      }
+     }
+    ],
+    "effects": [],
+    "effects_v2": []
+   },
+   "recall": {},
+   "metadata": {
+    "name": "Energize",
+    "image": {
+     "rid": "00000000-0000-4000-8000-000000000039",
+     "rtype": "public_image"
+    },
+    "appdata": ""
+   },
+   "group": {
+    "rid": "00000000-0000-4000-8000-000000000005",
+    "rtype": "room"
+   },
+   "speed": 0.6031746,
+   "auto_dynamic": false,
+   "status": {
+    "active": "inactive"
+   },
+   "last_actions_update": {
+    "source": "clip"
+   },
+   "type": "scene"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000040",
+   "id_v1": "/scenes/t5056DxGcZJbN8-",
+   "actions": [
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000016",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 100
+      },
+      "color_temperature": {
+       "mirek": 346
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000018",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 100
+      },
+      "color_temperature": {
+       "mirek": 346
+      }
+     }
+    }
+   ],
+   "palette": {
+    "color": [],
+    "dimming": [],
+    "color_temperature": [
+     {
+      "color_temperature": {
+       "mirek": 346
+      },
+      "dimming": {
+       "brightness": 100
+      }
+     }
+    ],
+    "effects": [],
+    "effects_v2": []
+   },
+   "recall": {},
+   "metadata": {
+    "name": "Read",
+    "image": {
+     "rid": "00000000-0000-4000-8000-000000000028",
+     "rtype": "public_image"
+    },
+    "appdata": ""
+   },
+   "group": {
+    "rid": "00000000-0000-4000-8000-000000000005",
+    "rtype": "room"
+   },
+   "speed": 0.6031746,
+   "auto_dynamic": false,
+   "status": {
+    "active": "inactive"
+   },
+   "last_actions_update": {
+    "source": "clip"
+   },
+   "type": "scene"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000041",
+   "id_v1": "/scenes/aosRLn9TKkTer1R",
+   "actions": [
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000016",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 56.13
+      },
+      "color_temperature": {
+       "mirek": 447
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000018",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 56.13
+      },
+      "color_temperature": {
+       "mirek": 447
+      }
+     }
+    }
+   ],
+   "palette": {
+    "color": [],
+    "dimming": [],
+    "color_temperature": [
+     {
+      "color_temperature": {
+       "mirek": 447
+      },
+      "dimming": {
+       "brightness": 56.13
+      }
+     }
+    ],
+    "effects": [],
+    "effects_v2": []
+   },
+   "recall": {},
+   "metadata": {
+    "name": "Relax",
+    "image": {
+     "rid": "00000000-0000-4000-8000-000000000042",
+     "rtype": "public_image"
+    },
+    "appdata": ""
+   },
+   "group": {
+    "rid": "00000000-0000-4000-8000-000000000005",
+    "rtype": "room"
+   },
+   "speed": 0.6031746,
+   "auto_dynamic": false,
+   "status": {
+    "active": "inactive"
+   },
+   "last_actions_update": {
+    "source": "clip"
+   },
+   "type": "scene"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000043",
+   "id_v1": "/scenes/VU9CCXHN8WaTjUKl",
+   "actions": [
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000020",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 100
+      },
+      "color_temperature": {
+       "mirek": 346
+      }
+     }
+    },
+    {
+     "target": {
+      "rid": "00000000-0000-4000-8000-000000000014",
+      "rtype": "light"
+     },
+     "action": {
+      "on": {
+       "on": true
+      },
+      "dimming": {
+       "brightness": 100
+      },
+      "color_temperature": {
+       "mirek": 346
+      }
+     }
+    }
+   ],
+   "palette": {
+    "color": [],
+    "dimming": [],
+    "color_temperature": [
+     {
+      "color_temperature": {
+       "mirek": 346
+      },
+      "dimming": {
+       "brightness": 100
+      }
+     }
+    ],
+    "effects": [],
+    "effects_v2": []
+   },
+   "recall": {},
+   "metadata": {
+    "name": "Read",
+    "image": {
+     "rid": "00000000-0000-4000-8000-000000000028",
+     "rtype": "public_image"
+    }
+   },
+   "group": {
+    "rid": "00000000-0000-4000-8000-000000000001",
+    "rtype": "room"
+   },
+   "speed": 0.603,
+   "auto_dynamic": false,
+   "status": {
+    "active": "inactive",
+    "last_recall": "2026-10-25T00:01:59.126Z"
+   },
+   "last_actions_update": {
+    "source": "clip"
+   },
+   "type": "scene"
+  }
+ ]
+}

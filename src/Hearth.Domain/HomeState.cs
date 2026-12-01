@@ -52,7 +52,7 @@ public sealed record Room(
 
 public sealed record LightsState(IReadOnlyList<Room> Rooms);
 
-/// <summary>Any subset; fields left null are not changed.</summary>
+/// <summary>Any subset; fields left null are not changed. A brightness with a scene recalls the scene at that brightness.</summary>
 public sealed record RoomCommand(bool? On = null, int? Brightness = null, string? SceneId = null);
 
 public sealed record Plug(string Id, string Name, bool On, double? Watts);

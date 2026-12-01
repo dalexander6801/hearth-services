@@ -42,20 +42,48 @@ public class RoutineEngineTests
     }
 
     [Fact]
-    public async Task Configured_routines_replace_the_defaults()
+    public async Task Configured_routines_follow_the_defaults_and_replace_one_with_the_same_id()
     {
         var options = new RoutineOptions();
         var movie = new RoutineDefinition { Id = "movie", Name = "Movie" };
         movie.Actions.Add(new RoutineAction { Kind = RoutineActionKind.Room, TargetId = "living-room", SceneId = "dimmed" });
         movie.Actions.Add(new RoutineAction { Kind = RoutineActionKind.Climate, TargetF = 69 });
         options.Items.Add(movie);
+        var quiet = new RoutineDefinition { Id = "all-off", Name = "Quiet" };
+        options.Items.Add(quiet);
         var engine = Engine(options);
 
         engine.Publish();
         await engine.RunAsync("movie", TestContext.Current.CancellationToken);
 
-        _store.Current.Routines.Routines.ShouldBe([new RoutineSummary("movie", "Movie")]);
+        _store.Current.Routines.Routines.Select(r => r.Name).ShouldBe(["Good morning", "Leaving", "Quiet", "Goodnight", "Movie"]);
         _home.Calls.ShouldBe(["room living-room scene dimmed", "climate 69"]);
+    }
+
+    [Fact]
+    public async Task Rooms_and_scenes_named_in_a_routine_are_looked_up_when_it_runs()
+    {
+        _store.Update(state => state with
+        {
+            Lights = new LightsState(
+            [
+                new Room("id-front", "Front Room", false, 0, null, [], [new LightScene("id-relax", "Relax")]),
+                new Room("id-living", "Living room", false, 0, null, [], [new LightScene("id-read", "Read")]),
+            ]),
+        });
+        var options = new RoutineOptions();
+        var dinner = new RoutineDefinition { Id = "dinner", Name = "Dinner" };
+        dinner.Actions.Add(new RoutineAction { Kind = RoutineActionKind.Room, Room = "front room", Scene = "relax" });
+        dinner.Actions.Add(new RoutineAction { Kind = RoutineActionKind.Room, Room = "Living room", Scene = "Read", Brightness = 60 });
+        dinner.Actions.Add(new RoutineAction { Kind = RoutineActionKind.Room, Room = "Living room", Scene = "Ibiza" });
+        dinner.Actions.Add(new RoutineAction { Kind = RoutineActionKind.Room, Room = "Attic", On = false });
+        dinner.Actions.Add(new RoutineAction { Kind = RoutineActionKind.Climate, TargetF = 70 });
+        options.Items.Add(dinner);
+
+        await Engine(options).RunAsync("dinner", TestContext.Current.CancellationToken);
+
+        // The missing scene and the missing room are skipped; the rest still runs.
+        _home.Calls.ShouldBe(["room id-front scene id-relax", "room id-living scene id-read at 60", "climate 70"]);
     }
 
     private sealed class FakeHome : ILightingProvider, IPlugProvider, IMediaProvider, IClimateProvider
@@ -66,7 +94,7 @@ public class RoutineEngineTests
 
         public Task<bool> SetRoomAsync(string roomId, RoomCommand command, CancellationToken cancellationToken)
         {
-            Calls.Add($"room {roomId} scene {command.SceneId}");
+            Calls.Add($"room {roomId} scene {command.SceneId}{(command.Brightness is { } b ? $" at {b}" : "")}");
             return Task.FromResult(true);
         }
 

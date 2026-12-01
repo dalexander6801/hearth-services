@@ -1,0 +1,23 @@
+: hi
+
+id: 1796162832:0
+data: [{"creationtime":"2026-12-01T22:07:12Z","data":[{"dimming":{"brightness":79.84},"id":"00000000-0000-4000-8000-000000000016","id_v1":"/lights/6","owner":{"rid":"00000000-0000-4000-8000-000000000007","rtype":"device"},"service_id":0,"type":"light"}],"id":"00000000-0000-4000-8000-000000000044","type":"update"}]
+
+id: 1796162833:0
+data: [{"creationtime":"2026-12-01T22:07:12Z","data":[{"dimming":{"brightness":79.84},"id":"00000000-0000-4000-8000-000000000008","id_v1":"/groups/5","owner":{"rid":"00000000-0000-4000-8000-000000000005","rtype":"room"},"type":"grouped_light"},{"dimming":{"brightness":79.84},"id":"00000000-0000-4000-8000-000000000021","id_v1":"/groups/0","owner":{"rid":"00000000-0000-4000-8000-000000000022","rtype":"bridge_home"},"type":"grouped_light"}],"id":"00000000-0000-4000-8000-000000000045","type":"update"}]
+
+id: 1796162834:0
+data: [{"creationtime":"2026-12-01T22:07:14Z","data":[{"dimming":{"brightness":100.0},"id":"00000000-0000-4000-8000-000000000016","id_v1":"/lights/6","owner":{"rid":"00000000-0000-4000-8000-000000000007","rtype":"device"},"service_id":0,"type":"light"}],"id":"00000000-0000-4000-8000-000000000046","type":"update"},{"creationtime":"2026-12-01T22:07:14Z","data":[{"dimming":{"brightness":100.0},"id":"00000000-0000-4000-8000-000000000008","id_v1":"/groups/5","owner":{"rid":"00000000-0000-4000-8000-000000000005","rtype":"room"},"type":"grouped_light"},{"dimming":{"brightness":100.0},"id":"00000000-0000-4000-8000-000000000021","id_v1":"/groups/0","owner":{"rid":"00000000-0000-4000-8000-000000000022","rtype":"bridge_home"},"type":"grouped_light"}],"id":"00000000-0000-4000-8000-000000000047","type":"update"}]
+
+id: 1796162836:0
+data: [{"creationtime":"2026-12-01T22:07:16Z","data":[{"id":"00000000-0000-4000-8000-000000000043","id_v1":"/scenes/VU9CCXHN8WaTjUKl","status":{"active":"static","last_recall":"2026-12-01T22:07:16.168Z"},"type":"scene"}],"id":"00000000-0000-4000-8000-000000000048","type":"update"}]
+
+id: 1796162837:0
+data: [{"creationtime":"2026-12-01T22:07:16Z","data":[{"id":"00000000-0000-4000-8000-000000000020","id_v1":"/lights/3","on":{"on":true},"owner":{"rid":"00000000-0000-4000-8000-000000000002","rtype":"device"},"service_id":0,"type":"light"},{"color":{"xy":{"x":0.445,"y":0.4067}},"color_temperature":{"mirek":346,"mirek_valid":true},"id":"00000000-0000-4000-8000-000000000020","id_v1":"/lights/3","owner":{"rid":"00000000-0000-4000-8000-000000000002","rtype":"device"},"service_id":0,"type":"light"},{"id":"00000000-0000-4000-8000-000000000014","id_v1":"/lights/4","on":{"on":true},"owner":{"rid":"00000000-0000-4000-8000-000000000003","rtype":"device"},"service_id":0,"type":"light"},{"color":{"xy":{"x":0.445,"y":0.4067}},"color_temperature":{"mirek":346,"mirek_valid":true},"id":"00000000-0000-4000-8000-000000000014","id_v1":"/lights/4","owner":{"rid":"00000000-0000-4000-8000-000000000003","rtype":"device"},"service_id":0,"type":"light"}],"id":"00000000-0000-4000-8000-000000000049","type":"update"},{"creationtime":"2026-12-01T22:07:16Z","data":[{"dimming":{"brightness":100.0},"id":"00000000-0000-4000-8000-000000000004","id_v1":"/groups/4","on":{"on":true},"owner":{"rid":"00000000-0000-4000-8000-000000000001","rtype":"room"},"type":"grouped_light"}],"id":"00000000-0000-4000-8000-000000000050","type":"update"}]
+
+id: 1796162838:0
+data: [{"creationtime":"2026-12-01T22:07:18Z","data":[{"id":"00000000-0000-4000-8000-000000000020","id_v1":"/lights/3","on":{"on":false},"owner":{"rid":"00000000-0000-4000-8000-000000000002","rtype":"device"},"service_id":0,"type":"light"},{"id":"00000000-0000-4000-8000-000000000014","id_v1":"/lights/4","on":{"on":false},"owner":{"rid":"00000000-0000-4000-8000-000000000003","rtype":"device"},"service_id":0,"type":"light"}],"id":"00000000-0000-4000-8000-000000000051","type":"update"}]
+
+id: 1796162839:0
+data: [{"creationtime":"2026-12-01T22:07:18Z","data":[{"dimming":{"brightness":0.0},"id":"00000000-0000-4000-8000-000000000004","id_v1":"/groups/4","on":{"on":false},"owner":{"rid":"00000000-0000-4000-8000-000000000001","rtype":"room"},"type":"grouped_light"},{"id":"00000000-0000-4000-8000-000000000043","id_v1":"/scenes/VU9CCXHN8WaTjUKl","status":{"active":"inactive"},"type":"scene"}],"id":"00000000-0000-4000-8000-000000000052","type":"update"}]
+

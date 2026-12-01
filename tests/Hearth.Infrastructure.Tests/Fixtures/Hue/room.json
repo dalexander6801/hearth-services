@@ -1,0 +1,84 @@
+{
+ "errors": [],
+ "data": [
+  {
+   "id": "00000000-0000-4000-8000-000000000001",
+   "id_v1": "/groups/4",
+   "children": [
+    {
+     "rid": "00000000-0000-4000-8000-000000000002",
+     "rtype": "device"
+    },
+    {
+     "rid": "00000000-0000-4000-8000-000000000003",
+     "rtype": "device"
+    }
+   ],
+   "services": [
+    {
+     "rid": "00000000-0000-4000-8000-000000000004",
+     "rtype": "grouped_light"
+    }
+   ],
+   "metadata": {
+    "name": "Bedroom",
+    "archetype": "bedroom"
+   },
+   "type": "room"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000005",
+   "id_v1": "/groups/5",
+   "children": [
+    {
+     "rid": "00000000-0000-4000-8000-000000000006",
+     "rtype": "device"
+    },
+    {
+     "rid": "00000000-0000-4000-8000-000000000007",
+     "rtype": "device"
+    }
+   ],
+   "services": [
+    {
+     "rid": "00000000-0000-4000-8000-000000000008",
+     "rtype": "grouped_light"
+    }
+   ],
+   "metadata": {
+    "name": "Front Room",
+    "archetype": "living_room"
+   },
+   "type": "room"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000009",
+   "id_v1": "/groups/1",
+   "children": [
+    {
+     "rid": "00000000-0000-4000-8000-000000000010",
+     "rtype": "device"
+    },
+    {
+     "rid": "00000000-0000-4000-8000-000000000011",
+     "rtype": "device"
+    },
+    {
+     "rid": "00000000-0000-4000-8000-000000000012",
+     "rtype": "device"
+    }
+   ],
+   "services": [
+    {
+     "rid": "00000000-0000-4000-8000-000000000013",
+     "rtype": "grouped_light"
+    }
+   ],
+   "metadata": {
+    "name": "Living room",
+    "archetype": "living_room"
+   },
+   "type": "room"
+  }
+ ]
+}

@@ -56,7 +56,10 @@ public sealed class SimulatedLighting(StateStore store, IntegrationRegistry inte
         return Task.CompletedTask;
     }
 
-    /// <summary>What a Hue room does with a command: a scene wins, then brightness (which also turns the room on), then on/off.</summary>
+    /// <summary>
+    /// What a Hue room does with a command: a scene wins (at the command's brightness, if given), then brightness
+    /// (which also turns the room on), then on/off.
+    /// </summary>
     internal static Room Apply(Room room, RoomCommand command)
     {
         var lights = room.Lights;
@@ -65,7 +68,8 @@ public sealed class SimulatedLighting(StateStore store, IntegrationRegistry inte
         if (command.SceneId is { } wanted && room.Scenes.Any(s => s.Id == wanted))
         {
             var preset = ScenePresets.First(p => wanted.EndsWith(":" + p.Id, StringComparison.Ordinal));
-            lights = [.. lights.Select(l => l with { On = true, Brightness = preset.Brightness, ColorTempK = preset.Kelvin, Color = null })];
+            var level = command.Brightness is { } brightness ? Math.Clamp(brightness, 1, 100) : preset.Brightness;
+            lights = [.. lights.Select(l => l with { On = true, Brightness = level, ColorTempK = preset.Kelvin, Color = null })];
             sceneId = wanted;
         }
         else if (command.Brightness is { } brightness)

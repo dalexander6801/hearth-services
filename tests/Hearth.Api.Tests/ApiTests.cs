@@ -12,6 +12,8 @@ public sealed class HearthApp : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        // Not "Development": that would load this PC's user secrets and talk to the real Hue bridge.
+        builder.UseEnvironment("Testing");
         builder.UseSetting("Weather:Provider", "simulated");
         builder.UseSetting("Commute:AlwaysActive", "true");
     }
@@ -39,7 +41,8 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         state.GetProperty("system").GetProperty("integrations")[0].GetProperty("status").GetString().ShouldBe("simulated");
         state.GetProperty("lights").GetProperty("rooms")[0].GetProperty("activeSceneId").GetString().ShouldBe("living-room:relax");
         state.GetProperty("commute").GetProperty("routes").GetArrayLength().ShouldBe(2);
-        state.GetProperty("routines").GetProperty("routines").GetArrayLength().ShouldBe(4);
+        state.GetProperty("routines").GetProperty("routines").EnumerateArray().Select(r => r.GetProperty("id").GetString())
+            .ShouldBe(["good-morning", "leaving", "all-off", "goodnight", "dinner", "movie", "relax"]);
     }
 
     [Fact]

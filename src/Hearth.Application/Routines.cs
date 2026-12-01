@@ -14,8 +14,18 @@ public sealed class RoutineAction
     /// <summary>Room id for <see cref="RoutineActionKind.Room"/>, plug id for <see cref="RoutineActionKind.Plug"/>.</summary>
     public string? TargetId { get; set; }
 
+    /// <summary>
+    /// The room by its name instead of <see cref="TargetId"/>, looked up when the routine runs. Hue ids are
+    /// long and change if a room is recreated; names are what you see in the Hue app.
+    /// </summary>
+    public string? Room { get; set; }
+
+    /// <summary>The scene by its name within the room instead of <see cref="SceneId"/>.</summary>
+    public string? Scene { get; set; }
+
     public bool? On { get; set; }
 
+    /// <summary>With a scene, recalls it at this brightness.</summary>
     public int? Brightness { get; set; }
 
     public string? SceneId { get; set; }
@@ -38,7 +48,7 @@ public sealed class RoutineOptions
 {
     public const string Section = "Routines";
 
-    /// <summary>When empty, <see cref="DefaultRoutines"/> are used.</summary>
+    /// <summary>Added after <see cref="DefaultRoutines"/>; one with the same id as a default replaces it.</summary>
     public IList<RoutineDefinition> Items { get; } = [];
 }
 
@@ -85,8 +95,7 @@ public sealed partial class RoutineEngine(
     IOptions<RoutineOptions> options,
     ILogger<RoutineEngine> logger)
 {
-    private readonly IReadOnlyList<RoutineDefinition> _routines =
-        options.Value.Items.Count > 0 ? [.. options.Value.Items] : DefaultRoutines.Create();
+    private readonly IReadOnlyList<RoutineDefinition> _routines = Combine(DefaultRoutines.Create(), options.Value.Items);
 
     /// <summary>Puts the routine list into the state store. Call once at startup.</summary>
     public void Publish() =>
@@ -123,17 +132,74 @@ public sealed partial class RoutineEngine(
         return true;
     }
 
+    private static List<RoutineDefinition> Combine(IEnumerable<RoutineDefinition> defaults, IEnumerable<RoutineDefinition> configured)
+    {
+        var routines = defaults.ToList();
+        foreach (var routine in configured)
+        {
+            var existing = routines.FindIndex(r => string.Equals(r.Id, routine.Id, StringComparison.OrdinalIgnoreCase));
+            if (existing >= 0)
+            {
+                routines[existing] = routine;
+            }
+            else
+            {
+                routines.Add(routine);
+            }
+        }
+
+        return routines;
+    }
+
     private Task RunAsync(RoutineAction action, CancellationToken cancellationToken) => action.Kind switch
     {
         RoutineActionKind.AllLights => lighting.SetAllAsync(action.On ?? false, cancellationToken),
-        RoutineActionKind.Room when action.TargetId is { } roomId =>
-            lighting.SetRoomAsync(roomId, new RoomCommand(action.On, action.Brightness, action.SceneId), cancellationToken),
+        RoutineActionKind.Room => RunRoomAsync(action, cancellationToken),
         RoutineActionKind.AllPlugs => plugs.SetAllAsync(action.On ?? false, cancellationToken),
         RoutineActionKind.Plug when action.TargetId is { } plugId => plugs.SetAsync(plugId, action.On ?? false, cancellationToken),
         RoutineActionKind.Media when action.Media is { } mediaAction => media.ControlAsync(mediaAction, cancellationToken),
         RoutineActionKind.Climate when action.TargetF is { } targetF => climate.SetTargetAsync(targetF, cancellationToken),
         _ => Task.CompletedTask,
     };
+
+    /// <summary>Resolves a room and scene given by name against the rooms the lighting provider reports now.</summary>
+    private Task RunRoomAsync(RoutineAction action, CancellationToken cancellationToken)
+    {
+        var rooms = store.Current.Lights.Rooms;
+        var room = action.TargetId is { } roomId
+            ? rooms.FirstOrDefault(r => r.Id == roomId)
+            : rooms.FirstOrDefault(r => string.Equals(r.Name, action.Room, StringComparison.OrdinalIgnoreCase));
+        if (room is null)
+        {
+            if (action.TargetId is null)
+            {
+                LogUnknownRoom(logger, action.Room);
+                return Task.CompletedTask;
+            }
+
+            // An id the provider has not reported yet: let the provider decide.
+            return lighting.SetRoomAsync(action.TargetId, new RoomCommand(action.On, action.Brightness, action.SceneId), cancellationToken);
+        }
+
+        var sceneId = action.SceneId;
+        if (sceneId is null && action.Scene is { } sceneName)
+        {
+            sceneId = room.Scenes.FirstOrDefault(s => string.Equals(s.Name, sceneName, StringComparison.OrdinalIgnoreCase))?.Id;
+            if (sceneId is null)
+            {
+                LogUnknownScene(logger, sceneName, room.Name);
+                return Task.CompletedTask;
+            }
+        }
+
+        return lighting.SetRoomAsync(room.Id, new RoomCommand(action.On, action.Brightness, sceneId), cancellationToken);
+    }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Routine action skipped: no room named {Room}")]
+    private static partial void LogUnknownRoom(ILogger logger, string? room);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Routine action skipped: no scene named {Scene} in {Room}")]
+    private static partial void LogUnknownScene(ILogger logger, string scene, string room);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Routine {RoutineId}: {Kind} action failed; continuing")]
     private static partial void LogActionFailed(ILogger logger, Exception exception, string routineId, RoutineActionKind kind);

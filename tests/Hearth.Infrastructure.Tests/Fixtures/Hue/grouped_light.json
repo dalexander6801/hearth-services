@@ -1,0 +1,137 @@
+{
+ "errors": [],
+ "data": [
+  {
+   "id": "00000000-0000-4000-8000-000000000008",
+   "id_v1": "/groups/5",
+   "owner": {
+    "rid": "00000000-0000-4000-8000-000000000005",
+    "rtype": "room"
+   },
+   "on": {
+    "on": true
+   },
+   "dimming": {
+    "brightness": 100
+   },
+   "dimming_delta": {},
+   "color_temperature": {},
+   "color_temperature_delta": {},
+   "color": {},
+   "alert": {
+    "action_values": [
+     "breathe"
+    ]
+   },
+   "signaling": {
+    "signal_values": [
+     "alternating",
+     "no_signal",
+     "on_off",
+     "on_off_color"
+    ]
+   },
+   "dynamics": {},
+   "type": "grouped_light"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000004",
+   "id_v1": "/groups/4",
+   "owner": {
+    "rid": "00000000-0000-4000-8000-000000000001",
+    "rtype": "room"
+   },
+   "on": {
+    "on": false
+   },
+   "dimming": {
+    "brightness": 0
+   },
+   "dimming_delta": {},
+   "color_temperature": {},
+   "color_temperature_delta": {},
+   "color": {},
+   "alert": {
+    "action_values": [
+     "breathe"
+    ]
+   },
+   "signaling": {
+    "signal_values": [
+     "alternating",
+     "no_signal",
+     "on_off",
+     "on_off_color"
+    ]
+   },
+   "dynamics": {},
+   "type": "grouped_light"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000021",
+   "id_v1": "/groups/0",
+   "owner": {
+    "rid": "00000000-0000-4000-8000-000000000022",
+    "rtype": "bridge_home"
+   },
+   "on": {
+    "on": true
+   },
+   "dimming": {
+    "brightness": 100
+   },
+   "dimming_delta": {},
+   "color_temperature": {},
+   "color_temperature_delta": {},
+   "color": {},
+   "alert": {
+    "action_values": [
+     "breathe"
+    ]
+   },
+   "signaling": {
+    "signal_values": [
+     "alternating",
+     "no_signal",
+     "on_off",
+     "on_off_color"
+    ]
+   },
+   "dynamics": {},
+   "type": "grouped_light"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000013",
+   "id_v1": "/groups/1",
+   "owner": {
+    "rid": "00000000-0000-4000-8000-000000000009",
+    "rtype": "room"
+   },
+   "on": {
+    "on": false
+   },
+   "dimming": {
+    "brightness": 0
+   },
+   "dimming_delta": {},
+   "color_temperature": {},
+   "color_temperature_delta": {},
+   "color": {},
+   "alert": {
+    "action_values": [
+     "breathe"
+    ]
+   },
+   "signaling": {
+    "signal_values": [
+     "alternating",
+     "no_signal",
+     "on_off",
+     "on_off_color"
+    ]
+   },
+   "dynamics": {},
+   "type": "grouped_light"
+  }
+ ]
+}

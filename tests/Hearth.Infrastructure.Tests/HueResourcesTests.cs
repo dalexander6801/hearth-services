@@ -3,8 +3,8 @@ using Hearth.Infrastructure.Hue;
 
 namespace Hearth.Infrastructure.Tests;
 
-// The fixtures follow the shapes in the Hue API v2 documentation, trimmed to the fields the
-// mapper reads. They have not been compared with a capture from a real bridge yet.
+// Small hand-written fixtures in the Hue API v2 shape, trimmed to the fields the mapper reads.
+// HueCaptureTests covers the same mapping with responses captured from a real bridge.
 public class HueResourcesTests
 {
     private const string Rooms = """

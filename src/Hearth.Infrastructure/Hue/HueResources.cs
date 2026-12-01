@@ -54,6 +54,16 @@ internal sealed class HueResources
         return true;
     }
 
+    /// <summary>
+    /// The events in one line of the event stream, or null for anything else. The stream opens with a
+    /// <c>: hi</c> comment, then sends an <c>id:</c> line and a <c>data:</c> line (a JSON array) per message.
+    /// </summary>
+    public static JsonArray? ParseEventLine(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        return line.StartsWith("data:", StringComparison.Ordinal) ? JsonNode.Parse(line.AsSpan(5).Trim().ToString()) as JsonArray : null;
+    }
+
     public string? GroupedLightFor(string roomId) =>
         _byType["grouped_light"].Values.FirstOrDefault(g => Text(g, "owner", "rid") == roomId) is { } group ? Text(group, "id") : null;
 
@@ -61,6 +71,49 @@ internal sealed class HueResources
         _byType["room"].Keys.Select(GroupedLightFor).OfType<string>();
 
     public bool HasScene(string sceneId) => _byType["scene"].ContainsKey(sceneId);
+
+    public bool IsGroupOn(string groupId) =>
+        _byType["grouped_light"].TryGetValue(groupId, out var group) && group["on"]?["on"]?.GetValue<bool>() == true;
+
+    /// <summary>The body of a <c>PUT /resource/scene/{id}</c> that recalls the scene, at the command's brightness if it has one.</summary>
+    public static JsonObject SceneRecallCommand(RoomCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var recall = new JsonObject { ["action"] = "active" };
+        if (command.Brightness is { } brightness)
+        {
+            recall["dimming"] = new JsonObject { ["brightness"] = Math.Clamp(brightness, 1, 100) };
+        }
+
+        return new JsonObject { ["recall"] = recall };
+    }
+
+    /// <summary>
+    /// The body of a <c>PUT /resource/grouped_light/{id}</c> for a room command, or null when there is nothing to send.
+    /// </summary>
+    /// <remarks>
+    /// Sending <c>on</c> to a room switches on every light in it, so a brightness change on a room that is already
+    /// on carries only <c>dimming</c>: it dims the lights that are on and leaves the others off, as the Hue app does.
+    /// </remarks>
+    public static JsonObject? GroupedLightCommand(RoomCommand command, bool roomOn)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var body = new JsonObject();
+        if (command.Brightness is { } brightness)
+        {
+            body["dimming"] = new JsonObject { ["brightness"] = Math.Clamp(brightness, 1, 100) };
+            if (!roomOn)
+            {
+                body["on"] = new JsonObject { ["on"] = true };
+            }
+        }
+        else if (command.On is { } on)
+        {
+            body["on"] = new JsonObject { ["on"] = on };
+        }
+
+        return body.Count > 0 ? body : null;
+    }
 
     public LightsState ToLightsState()
     {

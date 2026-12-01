@@ -37,7 +37,7 @@ public sealed class HueOptions
 /// server-sent event stream for live changes, so a switch or the Hue app shows up on the panel
 /// within a second.
 ///
-/// Written from the API documentation and not yet run against a real bridge.
+/// Verified against a BSB002 bridge (API 1.78) on 2026-12-01: load, event stream, dimming and scene recall.
 /// </summary>
 public sealed partial class HueLighting(
     StateStore store,
@@ -91,10 +91,12 @@ public sealed partial class HueLighting(
 
         string? groupId;
         bool sceneKnown;
+        bool roomOn;
         lock (_gate)
         {
             groupId = _resources.GroupedLightFor(roomId);
             sceneKnown = command.SceneId is { } sceneId && _resources.HasScene(sceneId);
+            roomOn = groupId is not null && _resources.IsGroupOn(groupId);
         }
 
         if (groupId is null)
@@ -104,22 +106,11 @@ public sealed partial class HueLighting(
 
         if (sceneKnown)
         {
-            await PutAsync($"scene/{command.SceneId}", new JsonObject { ["recall"] = new JsonObject { ["action"] = "active" } }, cancellationToken);
+            await PutAsync($"scene/{command.SceneId}", HueResources.SceneRecallCommand(command), cancellationToken);
             return true;
         }
 
-        var body = new JsonObject();
-        if (command.Brightness is { } brightness)
-        {
-            body["dimming"] = new JsonObject { ["brightness"] = Math.Clamp(brightness, 1, 100) };
-            body["on"] = new JsonObject { ["on"] = true };
-        }
-        else if (command.On is { } on)
-        {
-            body["on"] = new JsonObject { ["on"] = on };
-        }
-
-        if (body.Count > 0)
+        if (HueResources.GroupedLightCommand(command, roomOn) is { } body)
         {
             await PutAsync($"grouped_light/{groupId}", body, cancellationToken);
         }
@@ -205,7 +196,7 @@ public sealed partial class HueLighting(
         using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(cancellationToken));
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
-            if (!line.StartsWith("data:", StringComparison.Ordinal) || JsonNode.Parse(line.AsSpan(5).Trim().ToString()) is not JsonArray events)
+            if (HueResources.ParseEventLine(line) is not { } events)
             {
                 continue;
             }

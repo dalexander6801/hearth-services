@@ -1,0 +1,1244 @@
+{
+ "errors": [],
+ "data": [
+  {
+   "id": "00000000-0000-4000-8000-000000000014",
+   "id_v1": "/lights/4",
+   "owner": {
+    "rid": "00000000-0000-4000-8000-000000000003",
+    "rtype": "device"
+   },
+   "metadata": {
+    "name": "Bedroom light 1",
+    "archetype": "sultan_bulb",
+    "function": "mixed"
+   },
+   "product_data": {
+    "function": "mixed"
+   },
+   "identify": {},
+   "service_id": 0,
+   "on": {
+    "on": false
+   },
+   "dimming": {
+    "brightness": 100,
+    "min_dim_level": 0.2
+   },
+   "dimming_delta": {},
+   "color_temperature": {
+    "mirek": 366,
+    "mirek_valid": true,
+    "mirek_schema": {
+     "mirek_minimum": 153,
+     "mirek_maximum": 500
+    }
+   },
+   "color_temperature_delta": {},
+   "color": {
+    "xy": {
+     "x": 0.4572,
+     "y": 0.4099
+    },
+    "gamut": {
+     "red": {
+      "x": 0.6915,
+      "y": 0.3083
+     },
+     "green": {
+      "x": 0.17,
+      "y": 0.7
+     },
+     "blue": {
+      "x": 0.1532,
+      "y": 0.0475
+     }
+    },
+    "gamut_type": "C"
+   },
+   "dynamics": {
+    "status": "none",
+    "status_values": [
+     "none",
+     "dynamic_palette"
+    ],
+    "speed": 0,
+    "speed_valid": false
+   },
+   "alert": {
+    "action_values": [
+     "breathe"
+    ]
+   },
+   "signaling": {
+    "signal_values": [
+     "no_signal",
+     "on_off",
+     "on_off_color",
+     "alternating"
+    ]
+   },
+   "mode": "normal",
+   "effects": {
+    "status_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ]
+   },
+   "effects_v2": {
+    "action": {
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    },
+    "status": {
+     "effect": "no_effect",
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    }
+   },
+   "timed_effects": {
+    "status_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ]
+   },
+   "powerup": {
+    "preset": "safety",
+    "configured": true,
+    "on": {
+     "mode": "on",
+     "on": {
+      "on": true
+     }
+    },
+    "dimming": {
+     "mode": "dimming",
+     "dimming": {
+      "brightness": 100
+     }
+    },
+    "color": {
+     "mode": "color_temperature",
+     "color_temperature": {
+      "mirek": 366
+     }
+    }
+   },
+   "type": "light"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000015",
+   "id_v1": "/lights/2",
+   "owner": {
+    "rid": "00000000-0000-4000-8000-000000000012",
+    "rtype": "device"
+   },
+   "metadata": {
+    "name": "Living room light 1",
+    "archetype": "sultan_bulb",
+    "function": "mixed"
+   },
+   "product_data": {
+    "function": "mixed"
+   },
+   "identify": {},
+   "service_id": 0,
+   "on": {
+    "on": false
+   },
+   "dimming": {
+    "brightness": 100,
+    "min_dim_level": 0.2
+   },
+   "dimming_delta": {},
+   "color_temperature": {
+    "mirek": 366,
+    "mirek_valid": true,
+    "mirek_schema": {
+     "mirek_minimum": 153,
+     "mirek_maximum": 500
+    }
+   },
+   "color_temperature_delta": {},
+   "color": {
+    "xy": {
+     "x": 0.4572,
+     "y": 0.4099
+    },
+    "gamut": {
+     "red": {
+      "x": 0.6915,
+      "y": 0.3083
+     },
+     "green": {
+      "x": 0.17,
+      "y": 0.7
+     },
+     "blue": {
+      "x": 0.1532,
+      "y": 0.0475
+     }
+    },
+    "gamut_type": "C"
+   },
+   "dynamics": {
+    "status": "none",
+    "status_values": [
+     "none",
+     "dynamic_palette"
+    ],
+    "speed": 0,
+    "speed_valid": false
+   },
+   "alert": {
+    "action_values": [
+     "breathe"
+    ]
+   },
+   "signaling": {
+    "signal_values": [
+     "no_signal",
+     "on_off",
+     "on_off_color",
+     "alternating"
+    ]
+   },
+   "mode": "normal",
+   "effects": {
+    "status_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ]
+   },
+   "effects_v2": {
+    "action": {
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    },
+    "status": {
+     "effect": "no_effect",
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    }
+   },
+   "timed_effects": {
+    "status_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ]
+   },
+   "powerup": {
+    "preset": "safety",
+    "configured": true,
+    "on": {
+     "mode": "on",
+     "on": {
+      "on": true
+     }
+    },
+    "dimming": {
+     "mode": "dimming",
+     "dimming": {
+      "brightness": 100
+     }
+    },
+    "color": {
+     "mode": "color_temperature",
+     "color_temperature": {
+      "mirek": 366
+     }
+    }
+   },
+   "type": "light"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000016",
+   "id_v1": "/lights/6",
+   "owner": {
+    "rid": "00000000-0000-4000-8000-000000000007",
+    "rtype": "device"
+   },
+   "metadata": {
+    "name": "Front Room light 1",
+    "archetype": "flood_bulb",
+    "function": "mixed"
+   },
+   "product_data": {
+    "function": "mixed"
+   },
+   "identify": {},
+   "service_id": 0,
+   "on": {
+    "on": true
+   },
+   "dimming": {
+    "brightness": 100,
+    "min_dim_level": 0.2
+   },
+   "dimming_delta": {},
+   "color_temperature": {
+    "mirek": 366,
+    "mirek_valid": true,
+    "mirek_schema": {
+     "mirek_minimum": 153,
+     "mirek_maximum": 500
+    }
+   },
+   "color_temperature_delta": {},
+   "color": {
+    "xy": {
+     "x": 0.4572,
+     "y": 0.4099
+    },
+    "gamut": {
+     "red": {
+      "x": 0.6915,
+      "y": 0.3083
+     },
+     "green": {
+      "x": 0.17,
+      "y": 0.7
+     },
+     "blue": {
+      "x": 0.1532,
+      "y": 0.0475
+     }
+    },
+    "gamut_type": "C"
+   },
+   "dynamics": {
+    "status": "none",
+    "status_values": [
+     "none",
+     "dynamic_palette"
+    ],
+    "speed": 0,
+    "speed_valid": false
+   },
+   "alert": {
+    "action_values": [
+     "breathe"
+    ]
+   },
+   "signaling": {
+    "signal_values": [
+     "no_signal",
+     "on_off",
+     "on_off_color",
+     "alternating"
+    ]
+   },
+   "mode": "normal",
+   "effects": {
+    "status_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ]
+   },
+   "effects_v2": {
+    "action": {
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    },
+    "status": {
+     "effect": "no_effect",
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    }
+   },
+   "timed_effects": {
+    "status_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ]
+   },
+   "powerup": {
+    "preset": "safety",
+    "configured": true,
+    "on": {
+     "mode": "on",
+     "on": {
+      "on": true
+     }
+    },
+    "dimming": {
+     "mode": "dimming",
+     "dimming": {
+      "brightness": 100
+     }
+    },
+    "color": {
+     "mode": "color_temperature",
+     "color_temperature": {
+      "mirek": 366
+     }
+    }
+   },
+   "type": "light"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000017",
+   "id_v1": "/lights/5",
+   "owner": {
+    "rid": "00000000-0000-4000-8000-000000000011",
+    "rtype": "device"
+   },
+   "metadata": {
+    "name": "Living room light 2",
+    "archetype": "hue_go",
+    "function": "decorative"
+   },
+   "product_data": {
+    "function": "decorative"
+   },
+   "identify": {},
+   "service_id": 0,
+   "on": {
+    "on": false
+   },
+   "dimming": {
+    "brightness": 66.8,
+    "min_dim_level": 0.07
+   },
+   "dimming_delta": {},
+   "color_temperature": {
+    "mirek": 346,
+    "mirek_valid": true,
+    "mirek_schema": {
+     "mirek_minimum": 153,
+     "mirek_maximum": 500
+    }
+   },
+   "color_temperature_delta": {},
+   "color": {
+    "xy": {
+     "x": 0.445,
+     "y": 0.4067
+    },
+    "gamut": {
+     "red": {
+      "x": 0.6915,
+      "y": 0.3083
+     },
+     "green": {
+      "x": 0.17,
+      "y": 0.7
+     },
+     "blue": {
+      "x": 0.1532,
+      "y": 0.0475
+     }
+    },
+    "gamut_type": "C"
+   },
+   "dynamics": {
+    "status": "none",
+    "status_values": [
+     "none",
+     "dynamic_palette"
+    ],
+    "speed": 0,
+    "speed_valid": false
+   },
+   "alert": {
+    "action_values": [
+     "breathe"
+    ]
+   },
+   "signaling": {
+    "signal_values": [
+     "no_signal",
+     "on_off",
+     "on_off_color",
+     "alternating"
+    ]
+   },
+   "mode": "normal",
+   "effects": {
+    "status_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ]
+   },
+   "effects_v2": {
+    "action": {
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    },
+    "status": {
+     "effect": "no_effect",
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    }
+   },
+   "timed_effects": {
+    "status_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ]
+   },
+   "powerup": {
+    "preset": "safety",
+    "configured": true,
+    "on": {
+     "mode": "on",
+     "on": {
+      "on": true
+     }
+    },
+    "dimming": {
+     "mode": "dimming",
+     "dimming": {
+      "brightness": 100
+     }
+    },
+    "color": {
+     "mode": "color_temperature",
+     "color_temperature": {
+      "mirek": 366
+     }
+    }
+   },
+   "type": "light"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000018",
+   "id_v1": "/lights/7",
+   "owner": {
+    "rid": "00000000-0000-4000-8000-000000000006",
+    "rtype": "device"
+   },
+   "metadata": {
+    "name": "Front Room light 2",
+    "archetype": "flood_bulb",
+    "function": "mixed"
+   },
+   "product_data": {
+    "function": "mixed"
+   },
+   "identify": {},
+   "service_id": 0,
+   "on": {
+    "on": false
+   },
+   "dimming": {
+    "brightness": 100,
+    "min_dim_level": 0.2
+   },
+   "dimming_delta": {},
+   "color_temperature": {
+    "mirek": 366,
+    "mirek_valid": true,
+    "mirek_schema": {
+     "mirek_minimum": 153,
+     "mirek_maximum": 500
+    }
+   },
+   "color_temperature_delta": {},
+   "color": {
+    "xy": {
+     "x": 0.4572,
+     "y": 0.4099
+    },
+    "gamut": {
+     "red": {
+      "x": 0.6915,
+      "y": 0.3083
+     },
+     "green": {
+      "x": 0.17,
+      "y": 0.7
+     },
+     "blue": {
+      "x": 0.1532,
+      "y": 0.0475
+     }
+    },
+    "gamut_type": "C"
+   },
+   "dynamics": {
+    "status": "none",
+    "status_values": [
+     "none",
+     "dynamic_palette"
+    ],
+    "speed": 0,
+    "speed_valid": false
+   },
+   "alert": {
+    "action_values": [
+     "breathe"
+    ]
+   },
+   "signaling": {
+    "signal_values": [
+     "no_signal",
+     "on_off",
+     "on_off_color",
+     "alternating"
+    ]
+   },
+   "mode": "normal",
+   "effects": {
+    "status_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ]
+   },
+   "effects_v2": {
+    "action": {
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    },
+    "status": {
+     "effect": "no_effect",
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    }
+   },
+   "timed_effects": {
+    "status_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ]
+   },
+   "powerup": {
+    "preset": "safety",
+    "configured": true,
+    "on": {
+     "mode": "on",
+     "on": {
+      "on": true
+     }
+    },
+    "dimming": {
+     "mode": "dimming",
+     "dimming": {
+      "brightness": 100
+     }
+    },
+    "color": {
+     "mode": "color_temperature",
+     "color_temperature": {
+      "mirek": 366
+     }
+    }
+   },
+   "type": "light"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000019",
+   "id_v1": "/lights/1",
+   "owner": {
+    "rid": "00000000-0000-4000-8000-000000000010",
+    "rtype": "device"
+   },
+   "metadata": {
+    "name": "Living room light 3",
+    "archetype": "sultan_bulb",
+    "function": "mixed"
+   },
+   "product_data": {
+    "function": "mixed"
+   },
+   "identify": {},
+   "service_id": 0,
+   "on": {
+    "on": false
+   },
+   "dimming": {
+    "brightness": 100,
+    "min_dim_level": 0.2
+   },
+   "dimming_delta": {},
+   "color_temperature": {
+    "mirek": 346,
+    "mirek_valid": true,
+    "mirek_schema": {
+     "mirek_minimum": 153,
+     "mirek_maximum": 500
+    }
+   },
+   "color_temperature_delta": {},
+   "color": {
+    "xy": {
+     "x": 0.445,
+     "y": 0.4067
+    },
+    "gamut": {
+     "red": {
+      "x": 0.6915,
+      "y": 0.3083
+     },
+     "green": {
+      "x": 0.17,
+      "y": 0.7
+     },
+     "blue": {
+      "x": 0.1532,
+      "y": 0.0475
+     }
+    },
+    "gamut_type": "C"
+   },
+   "dynamics": {
+    "status": "none",
+    "status_values": [
+     "none",
+     "dynamic_palette"
+    ],
+    "speed": 0,
+    "speed_valid": false
+   },
+   "alert": {
+    "action_values": [
+     "breathe"
+    ]
+   },
+   "signaling": {
+    "signal_values": [
+     "no_signal",
+     "on_off",
+     "on_off_color",
+     "alternating"
+    ]
+   },
+   "mode": "normal",
+   "effects": {
+    "status_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ]
+   },
+   "effects_v2": {
+    "action": {
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    },
+    "status": {
+     "effect": "no_effect",
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    }
+   },
+   "timed_effects": {
+    "status_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ]
+   },
+   "powerup": {
+    "preset": "safety",
+    "configured": true,
+    "on": {
+     "mode": "on",
+     "on": {
+      "on": true
+     }
+    },
+    "dimming": {
+     "mode": "dimming",
+     "dimming": {
+      "brightness": 100
+     }
+    },
+    "color": {
+     "mode": "color_temperature",
+     "color_temperature": {
+      "mirek": 366
+     }
+    }
+   },
+   "type": "light"
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000020",
+   "id_v1": "/lights/3",
+   "owner": {
+    "rid": "00000000-0000-4000-8000-000000000002",
+    "rtype": "device"
+   },
+   "metadata": {
+    "name": "Bedroom light 2",
+    "archetype": "sultan_bulb",
+    "function": "mixed"
+   },
+   "product_data": {
+    "function": "mixed"
+   },
+   "identify": {},
+   "service_id": 0,
+   "on": {
+    "on": false
+   },
+   "dimming": {
+    "brightness": 100,
+    "min_dim_level": 0.2
+   },
+   "dimming_delta": {},
+   "color_temperature": {
+    "mirek": 366,
+    "mirek_valid": true,
+    "mirek_schema": {
+     "mirek_minimum": 153,
+     "mirek_maximum": 500
+    }
+   },
+   "color_temperature_delta": {},
+   "color": {
+    "xy": {
+     "x": 0.4572,
+     "y": 0.4099
+    },
+    "gamut": {
+     "red": {
+      "x": 0.6915,
+      "y": 0.3083
+     },
+     "green": {
+      "x": 0.17,
+      "y": 0.7
+     },
+     "blue": {
+      "x": 0.1532,
+      "y": 0.0475
+     }
+    },
+    "gamut_type": "C"
+   },
+   "dynamics": {
+    "status": "none",
+    "status_values": [
+     "none",
+     "dynamic_palette"
+    ],
+    "speed": 0,
+    "speed_valid": false
+   },
+   "alert": {
+    "action_values": [
+     "breathe"
+    ]
+   },
+   "signaling": {
+    "signal_values": [
+     "no_signal",
+     "on_off",
+     "on_off_color",
+     "alternating"
+    ]
+   },
+   "mode": "normal",
+   "effects": {
+    "status_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "candle",
+     "fire",
+     "prism",
+     "sparkle",
+     "opal",
+     "glisten",
+     "underwater",
+     "cosmos",
+     "sunbeam",
+     "enchant"
+    ]
+   },
+   "effects_v2": {
+    "action": {
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    },
+    "status": {
+     "effect": "no_effect",
+     "effect_values": [
+      "no_effect",
+      "candle",
+      "fire",
+      "prism",
+      "sparkle",
+      "opal",
+      "glisten",
+      "underwater",
+      "cosmos",
+      "sunbeam",
+      "enchant"
+     ]
+    }
+   },
+   "timed_effects": {
+    "status_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ],
+    "status": "no_effect",
+    "effect_values": [
+     "no_effect",
+     "sunrise",
+     "sunset"
+    ]
+   },
+   "powerup": {
+    "preset": "safety",
+    "configured": true,
+    "on": {
+     "mode": "on",
+     "on": {
+      "on": true
+     }
+    },
+    "dimming": {
+     "mode": "dimming",
+     "dimming": {
+      "brightness": 100
+     }
+    },
+    "color": {
+     "mode": "color_temperature",
+     "color_temperature": {
+      "mirek": 366
+     }
+    }
+   },
+   "type": "light"
+  }
+ ]
+}
