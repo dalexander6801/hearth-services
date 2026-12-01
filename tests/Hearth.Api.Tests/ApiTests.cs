@@ -36,6 +36,7 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
             ["lights", "plugs", "media", "weather", "commute", "calendar", "climate", "door", "timers", "routines", "system"]);
         state.GetProperty("media").GetProperty("repeat").GetString().ShouldBe("off");
         state.GetProperty("media").GetProperty("disallowed").ValueKind.ShouldBe(JsonValueKind.Array);
+        state.GetProperty("commute").GetProperty("routes")[0].GetProperty("path").ValueKind.ShouldBe(JsonValueKind.Array);
         state.GetProperty("media").GetProperty("devices")[0].GetProperty("kind").GetString().ShouldBe("speaker");
         state.GetProperty("climate").GetProperty("action").GetString().ShouldBe("heating");
         state.GetProperty("door").GetProperty("lastEventKind").GetString().ShouldBe("person");
@@ -124,5 +125,19 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         var coffee = plugs.GetProperty("plugs").EnumerateArray().Single(p => p.GetProperty("id").GetString() == "coffee-maker");
         coffee.GetProperty("on").GetBoolean().ShouldBeTrue();
         coffee.GetProperty("watts").GetDouble().ShouldBe(950);
+    }
+
+    [Fact]
+    public async Task Without_a_TomTom_key_there_is_no_map_and_no_tiles()
+    {
+        var client = app.CreateClient();
+
+        var map = await client.GetFromJsonAsync<JsonElement>("/api/map", Ct);
+        map.GetProperty("available").GetBoolean().ShouldBeFalse();
+        map.GetProperty("center").GetProperty("lat").GetDouble().ShouldBe(37.5407);
+        map.GetProperty("center").GetProperty("lon").GetDouble().ShouldBe(-77.436);
+
+        (await client.GetAsync("/api/map/tiles/base/12/1166/1586.png", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.GetAsync("/api/map/tiles/satellite/12/1166/1586.png", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

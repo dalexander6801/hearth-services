@@ -103,11 +103,17 @@ public sealed record WeatherState(
 
 // Commute
 
-public sealed record CommuteRoute(string Id, string Name, int Minutes, int TypicalMinutes, int DelayMinutes, string Note);
+public sealed record LatLon(double Lat, double Lon);
+
+/// <param name="Path">The route's outline for the map, simplified to a few dozen points; empty when unknown.</param>
+public sealed record CommuteRoute(string Id, string Name, int Minutes, int TypicalMinutes, int DelayMinutes, string Note, IReadOnlyList<LatLon> Path);
 
 /// <param name="Active">True inside the configured commute window.</param>
 /// <param name="LeaveBy">Local wall-clock time such as "8:05".</param>
 public sealed record CommuteState(bool Active, IReadOnlyList<CommuteRoute> Routes, string? LeaveBy, DateTimeOffset UpdatedAt);
+
+/// <summary>Answer to <c>GET /api/map</c>: whether map tiles are available, and where to centre the map when no route is shown.</summary>
+public sealed record MapInfo(bool Available, LatLon Center);
 
 // Calendar
 

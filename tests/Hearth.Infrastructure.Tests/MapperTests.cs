@@ -95,7 +95,7 @@ public class TomTomMapperTests
                 "historicTrafficTravelTimeInSeconds": {{historic}}, "trafficDelayInSeconds": 0 } } ] }
             """).RootElement;
 
-        TomTomMapper.ToRoute(Downtown, json).ShouldBe(new CommuteRoute("downtown", "Downtown", minutes, typical, delay, note));
+        (TomTomMapper.ToRoute(Downtown, json) with { Path = [] }).ShouldBe(new CommuteRoute("downtown", "Downtown", minutes, typical, delay, note, []));
     }
 
     [Fact]
@@ -105,7 +105,10 @@ public class TomTomMapperTests
         // 442 s live, 418 s historic, 334 s with no traffic.
         var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "TomTom", "route-central-richmond.json"))).RootElement;
 
-        TomTomMapper.ToRoute(Downtown, json).ShouldBe(new CommuteRoute("downtown", "Downtown", 7, 7, 0, "Usual traffic"));
+        var route = TomTomMapper.ToRoute(Downtown, json);
+
+        (route with { Path = [] }).ShouldBe(new CommuteRoute("downtown", "Downtown", 7, 7, 0, "Usual traffic", []));
+        route.Path.ShouldBeEmpty();
     }
 
     [Fact]
@@ -119,6 +122,63 @@ public class TomTomMapperTests
         uri.ShouldContain("traffic=true");
         uri.ShouldContain("computeTravelTimeFor=all");
         uri.ShouldEndWith("key=k%20e%20y");
+    }
+
+    [Fact]
+    public void The_route_outline_joins_its_legs_and_drops_points_on_a_straight_line()
+    {
+        // Three points on one straight street, a turn, then two more: the middle of the straight run goes.
+        var json = JsonDocument.Parse("""
+            { "routes": [ { "summary": { "travelTimeInSeconds": 600 }, "legs": [
+              { "points": [ { "latitude": 37.5, "longitude": -77.5 }, { "latitude": 37.5, "longitude": -77.49 },
+                            { "latitude": 37.5, "longitude": -77.48 } ] },
+              { "points": [ { "latitude": 37.51, "longitude": -77.48 }, { "latitude": 37.520004, "longitude": -77.4800004 } ] }
+            ] } ] }
+            """).RootElement;
+
+        TomTomMapper.Path(json).ShouldBe(
+        [
+            new LatLon(37.5, -77.5),
+            new LatLon(37.5, -77.48),
+            new LatLon(37.52, -77.48),
+        ]);
+    }
+
+    [Fact]
+    public void A_route_without_points_has_an_empty_outline()
+    {
+        var json = JsonDocument.Parse("""{ "routes": [ { "summary": { "travelTimeInSeconds": 600 } } ] }""").RootElement;
+
+        TomTomMapper.Path(json).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Simplifying_keeps_the_corners_of_a_long_route()
+    {
+        // An L-shaped route of 201 points: everything but the ends and the corner is redundant.
+        var points = Enumerable.Range(0, 101).Select(i => new LatLon(37.5, -77.5 + (i * 0.001)))
+            .Concat(Enumerable.Range(1, 100).Select(i => new LatLon(37.5 + (i * 0.001), -77.4)))
+            .ToList();
+
+        TomTomMapper.Simplify(points, 0.00015).ShouldBe([points[0], points[100], points[^1]]);
+    }
+
+    [Theory]
+    [InlineData(MapLayer.Base, "https://api.tomtom.com/map/1/tile/basic/night/12/1166/1586.png?tileSize=512&key=k")]
+    [InlineData(MapLayer.Traffic, "https://api.tomtom.com/traffic/map/4/tile/flow/relative0-dark/12/1166/1586.png?tileSize=512&key=k")]
+    public void Tiles_ask_for_the_dark_styles_at_512_pixels(MapLayer layer, string expected)
+    {
+        TomTomMapper.TileUri(layer, 12, 1166, 1586, "k")!.AbsoluteUri.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(-1, 0, 0)]
+    [InlineData(23, 0, 0)]
+    [InlineData(2, 4, 0)]
+    [InlineData(2, 0, -1)]
+    public void Tile_addresses_out_of_range_are_refused(int z, int x, int y)
+    {
+        TomTomMapper.TileUri(MapLayer.Base, z, x, y, "k").ShouldBeNull();
     }
 }
 

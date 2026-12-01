@@ -61,6 +61,10 @@ public static class ServiceCollectionExtensions
         services.AddHttpClient(OpenMeteoWeather.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddHostedService<OpenMeteoWeather>();
 
+        // Map tiles need only the key; TomTomTiles answers "not available" without one.
+        services.AddHttpClient(TomTomTiles.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
+        services.AddSingleton<TomTomTiles>();
+
         var tomTom = configuration.GetSection(TomTomOptions.Section).Get<TomTomOptions>() ?? new TomTomOptions();
         if (tomTom.IsConfigured)
         {

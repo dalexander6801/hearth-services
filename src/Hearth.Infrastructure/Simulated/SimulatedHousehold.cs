@@ -75,8 +75,8 @@ public sealed class SimulatedCommute(
                 Commute = new CommuteState(
                     true,
                     [
-                        new CommuteRoute("downtown", "Downtown", downtown, 19, downtown - 19, downtown > 21 ? "Slower than usual" : "Usual traffic"),
-                        new CommuteRoute("boulders", "Boulders", 17, 17, 0, "Usual traffic"),
+                        new CommuteRoute("downtown", "Downtown", downtown, 19, downtown - 19, downtown > 21 ? "Slower than usual" : "Usual traffic", []),
+                        new CommuteRoute("boulders", "Boulders", 17, 17, 0, "Usual traffic", []),
                     ],
                     leaveBy,
                     clock.UtcNow),

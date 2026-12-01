@@ -1,5 +1,7 @@
 using Hearth.Application;
 using Hearth.Domain;
+using Hearth.Infrastructure.Traffic;
+using Microsoft.Extensions.Options;
 
 namespace Hearth.Api;
 
@@ -74,6 +76,26 @@ public static class Endpoints
 
         api.MapPost("/routines/{id}/run", async (string id, RoutineEngine routines, CancellationToken ct) =>
             Found(await routines.RunAsync(id, ct)));
+
+        // The Traffic screen's map. Tiles come through here so the TomTom key stays on the server.
+        api.MapGet("/map", (TomTomTiles tiles, IOptions<HomeOptions> home) =>
+            new MapInfo(tiles.IsAvailable, new LatLon(home.Value.Latitude, home.Value.Longitude)));
+
+        api.MapGet("/map/tiles/{layer}/{z:int}/{x:int}/{y:int}.png", async (string layer, int z, int x, int y, TomTomTiles tiles, HttpContext context, CancellationToken ct) =>
+        {
+            if (!Enum.TryParse<MapLayer>(layer, ignoreCase: true, out var parsed) || !Enum.IsDefined(parsed))
+            {
+                return Results.NotFound();
+            }
+
+            if (await tiles.GetAsync(parsed, z, x, y, ct) is not { } tile)
+            {
+                return Results.NotFound();
+            }
+
+            context.Response.Headers.CacheControl = $"public, max-age={(int)tile.MaxAge.TotalSeconds}";
+            return Results.File(tile.Png, "image/png");
+        });
 
         app.MapGet("/healthz", () => Results.Ok());
     }

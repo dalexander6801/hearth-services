@@ -41,6 +41,7 @@ deploy/                   docker-compose, deploy.ps1, Pi provisioning and kiosk 
 
 - **State.** `StateStore` holds one immutable `HomeState`. Integrations update their slice; the store raises an event per changed slice.
 - **Realtime.** Panels connect to the SignalR hub at `/hub/home`, call `GetState` once, then receive `SliceChanged(name, value)` pushes.
+- **Map tiles.** `GET /api/map/tiles/{base|traffic}/{z}/{x}/{y}.png` fetches TomTom tiles for the Traffic screen and caches them (a day for the base map, a minute for traffic), so the key never reaches the browser.
 - **Commands.** `POST /api/...` returns 204. The result arrives as a push, the same way a change from a wall switch would.
 - **Routines.** A routine is a named list of actions. Four built-in ones (Good morning, Leaving, All off, Goodnight) are followed by those in `Routines:Items` in `appsettings.json` (Dinner, Movie, Relax), which name Hue rooms and scenes as the Hue app shows them. A room or scene that doesn't exist is skipped, and one integration failing does not stop the rest.
 
