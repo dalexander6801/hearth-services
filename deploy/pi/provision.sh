@@ -23,6 +23,8 @@ sudo usermod -aG video,input,render kiosk
 echo "== App directory"
 sudo mkdir -p /opt/hearth
 sudo chown "$USER":"$USER" /opt/hearth
+# Writable by the container's app user (uid 1654): Spotify keeps its replacement refresh token here.
+sudo install -d -m 700 -o 1654 -g 1654 /opt/hearth/data
 if [ ! -f /opt/hearth/.env ]; then
   sudo install -m 600 -o root -g root /dev/null /opt/hearth/.env
   echo "Created an empty /opt/hearth/.env; fill it in from deploy/.env.example."

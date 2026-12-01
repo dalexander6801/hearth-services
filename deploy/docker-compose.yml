@@ -10,8 +10,11 @@ services:
         required: false
     # Host networking so the API can reach the Hue bridge and other LAN devices directly.
     network_mode: host
+    volumes:
+      - /opt/hearth/data:/data
     environment:
       ASPNETCORE_URLS: http://127.0.0.1:5210
+      Spotify__TokenFile: /data/spotify-token.json
 
   ui:
     build: ../../hearth-ui

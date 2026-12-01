@@ -162,7 +162,7 @@ public class SimulatedHomeTests
     public void Playback_position_advances_only_while_playing_and_stops_at_the_end()
     {
         var at = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
-        var media = new MediaState(true, new Track("t", "a", "b", null, 10_000), 4_000, at, 50, false, RepeatMode.Off, []);
+        var media = new MediaState(true, new Track("t", "a", "b", null, 10_000), 4_000, at, 50, false, RepeatMode.Off, [], []);
 
         SimulatedMedia.Position(media, at.AddSeconds(3)).ShouldBe(7_000);
         SimulatedMedia.Position(media, at.AddSeconds(30)).ShouldBe(10_000);

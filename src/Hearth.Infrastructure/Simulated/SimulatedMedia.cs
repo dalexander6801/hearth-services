@@ -94,7 +94,8 @@ public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integra
                     new MediaDevice("living-room", "Living room", MediaDeviceKind.Speaker, true),
                     new MediaDevice("bedroom", "Bedroom", MediaDeviceKind.Speaker, false),
                     new MediaDevice("phone", "Phone", MediaDeviceKind.Phone, false),
-                ]),
+                ],
+                []),
         });
         integrations.Report("spotify", "Spotify", IntegrationStatus.Simulated, "Not connected yet");
 

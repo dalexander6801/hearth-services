@@ -20,7 +20,7 @@ public sealed record HomeState(
     public static HomeState Empty { get; } = new(
         new LightsState([]),
         new PlugsState([]),
-        new MediaState(false, null, 0, DateTimeOffset.UnixEpoch, 0, false, RepeatMode.Off, []),
+        new MediaState(false, null, 0, DateTimeOffset.UnixEpoch, 0, false, RepeatMode.Off, [], []),
         new WeatherState(new WeatherNow(0, "", 0), [], [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, ""),
         new CommuteState(false, [], null, DateTimeOffset.UnixEpoch),
         new CalendarState([]),
@@ -73,6 +73,7 @@ public sealed record MediaDevice(string Id, string Name, MediaDeviceKind Kind, b
 
 /// <param name="ProgressMs">Position when <paramref name="ProgressAt"/> was sampled; clients advance it locally.</param>
 /// <param name="Volume">0 to 100.</param>
+/// <param name="Disallowed">Controls the player will not take right now (no going back within a podcast, for one).</param>
 public sealed record MediaState(
     bool IsPlaying,
     Track? Track,
@@ -81,7 +82,8 @@ public sealed record MediaState(
     int Volume,
     bool Shuffle,
     RepeatMode Repeat,
-    IReadOnlyList<MediaDevice> Devices);
+    IReadOnlyList<MediaDevice> Devices,
+    IReadOnlyList<MediaAction> Disallowed);
 
 // Weather. Codes are WMO weather interpretation codes, as Open-Meteo reports them.
 

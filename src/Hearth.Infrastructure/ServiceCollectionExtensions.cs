@@ -1,6 +1,7 @@
 using Hearth.Application;
 using Hearth.Infrastructure.Hue;
 using Hearth.Infrastructure.Simulated;
+using Hearth.Infrastructure.Spotify;
 using Hearth.Infrastructure.Traffic;
 using Hearth.Infrastructure.Weather;
 using Microsoft.Extensions.Configuration;
@@ -22,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.Configure<WeatherOptions>(configuration.GetSection(WeatherOptions.Section));
         services.Configure<HueOptions>(configuration.GetSection(HueOptions.Section));
         services.Configure<TomTomOptions>(configuration.GetSection(TomTomOptions.Section));
+        services.Configure<SpotifyOptions>(configuration.GetSection(SpotifyOptions.Section));
 
         var hue = configuration.GetSection(HueOptions.Section).Get<HueOptions>() ?? new HueOptions();
         if (hue.IsConfigured)
@@ -42,7 +44,17 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddProvider<IPlugProvider, SimulatedPlugs>();
-        services.AddProvider<IMediaProvider, SimulatedMedia>();
+        var spotify = configuration.GetSection(SpotifyOptions.Section).Get<SpotifyOptions>() ?? new SpotifyOptions();
+        if (spotify.IsConfigured)
+        {
+            services.AddHttpClient(SpotifyMedia.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
+            services.AddSingleton<SpotifyTokens>();
+            services.AddProvider<IMediaProvider, SpotifyMedia>();
+        }
+        else
+        {
+            services.AddProvider<IMediaProvider, SimulatedMedia>();
+        }
         services.AddProvider<IClimateProvider, SimulatedClimate>();
         services.AddHostedService<SimulatedHousehold>();
 

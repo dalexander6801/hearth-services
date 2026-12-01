@@ -35,6 +35,7 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         state.EnumerateObject().Select(p => p.Name).ShouldBe(
             ["lights", "plugs", "media", "weather", "commute", "calendar", "climate", "door", "timers", "routines", "system"]);
         state.GetProperty("media").GetProperty("repeat").GetString().ShouldBe("off");
+        state.GetProperty("media").GetProperty("disallowed").ValueKind.ShouldBe(JsonValueKind.Array);
         state.GetProperty("media").GetProperty("devices")[0].GetProperty("kind").GetString().ShouldBe("speaker");
         state.GetProperty("climate").GetProperty("action").GetString().ShouldBe("heating");
         state.GetProperty("door").GetProperty("lastEventKind").GetString().ShouldBe("person");

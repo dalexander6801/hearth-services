@@ -1,0 +1,24 @@
+{
+ "devices": [
+  {
+   "id": "x000000000000000000000000000000000000001",
+   "is_active": false,
+   "is_private_session": false,
+   "is_restricted": false,
+   "name": "Desk PC",
+   "supports_volume": true,
+   "type": "Computer",
+   "volume_percent": 89
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000000001_amzn_1",
+   "is_active": false,
+   "is_private_session": false,
+   "is_restricted": false,
+   "name": "Kitchen speaker",
+   "supports_volume": true,
+   "type": "Speaker",
+   "volume_percent": 40
+  }
+ ]
+}

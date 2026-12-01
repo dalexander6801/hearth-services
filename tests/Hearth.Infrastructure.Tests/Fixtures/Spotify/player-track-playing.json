@@ -1,0 +1,105 @@
+{
+ "device": {
+  "id": "x000000000000000000000000000000000000001",
+  "is_active": true,
+  "is_private_session": false,
+  "is_restricted": false,
+  "name": "Desk PC",
+  "supports_volume": true,
+  "type": "Computer",
+  "volume_percent": 89
+ },
+ "shuffle_state": false,
+ "smart_shuffle": false,
+ "repeat_state": "off",
+ "is_playing": true,
+ "timestamp": 1796165637727,
+ "context": {
+  "type": "playlist",
+  "href": "https://api.spotify.com/v1/playlists/x000000000000000000004",
+  "external_urls": {},
+  "uri": "spotify:playlist:x000000000000000000004"
+ },
+ "progress_ms": 61234,
+ "item": {
+  "album": {
+   "album_type": "album",
+   "artists": [
+    {
+     "external_urls": {
+      "spotify": "https://open.spotify.com/artist/x000000000000000000005"
+     },
+     "href": "https://api.spotify.com/v1/artists/x000000000000000000005",
+     "id": "x000000000000000000005",
+     "name": "Example Artist",
+     "type": "artist",
+     "uri": "spotify:artist:x000000000000000000005"
+    }
+   ],
+   "external_urls": {
+    "spotify": "https://open.spotify.com/album/x000000000000000000006"
+   },
+   "href": "https://api.spotify.com/v1/albums/x000000000000000000006",
+   "id": "x000000000000000000006",
+   "images": [
+    {
+     "height": 640,
+     "width": 640,
+     "url": "https://i.scdn.co/image/example-album-640"
+    },
+    {
+     "height": 300,
+     "width": 300,
+     "url": "https://i.scdn.co/image/example-album-300"
+    },
+    {
+     "height": 64,
+     "width": 64,
+     "url": "https://i.scdn.co/image/example-album-64"
+    }
+   ],
+   "is_playable": true,
+   "name": "Example Album",
+   "release_date": "1982-11-30",
+   "release_date_precision": "day",
+   "total_tracks": 9,
+   "type": "album",
+   "uri": "spotify:album:x000000000000000000006"
+  },
+  "artists": [
+   {
+    "external_urls": {
+     "spotify": "https://open.spotify.com/artist/x000000000000000000005"
+    },
+    "href": "https://api.spotify.com/v1/artists/x000000000000000000005",
+    "id": "x000000000000000000005",
+    "name": "Example Artist",
+    "type": "artist",
+    "uri": "spotify:artist:x000000000000000000005"
+   }
+  ],
+  "disc_number": 1,
+  "duration_ms": 293802,
+  "explicit": false,
+  "external_ids": {
+   "isrc": "XX0000000000"
+  },
+  "external_urls": {
+   "spotify": "https://open.spotify.com/track/x000000000000000000007"
+  },
+  "href": "https://api.spotify.com/v1/tracks/x000000000000000000007",
+  "id": "x000000000000000000007",
+  "is_local": false,
+  "is_playable": true,
+  "name": "Example Track",
+  "track_number": 6,
+  "type": "track",
+  "uri": "spotify:track:x000000000000000000007"
+ },
+ "currently_playing_type": "track",
+ "actions": {
+  "disallows": {
+   "resuming": true
+  }
+ }
+}

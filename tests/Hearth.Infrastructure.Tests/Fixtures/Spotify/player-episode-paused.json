@@ -1,0 +1,112 @@
+{
+ "device": {
+  "id": "x000000000000000000000000000000000000001",
+  "is_active": true,
+  "is_private_session": false,
+  "is_restricted": false,
+  "name": "Desk PC",
+  "supports_volume": true,
+  "type": "Computer",
+  "volume_percent": 89
+ },
+ "shuffle_state": false,
+ "smart_shuffle": false,
+ "repeat_state": "off",
+ "is_playing": false,
+ "timestamp": 1796165637727,
+ "context": {
+  "external_urls": {
+   "spotify": "https://open.spotify.com/show/x000000000000000000002"
+  },
+  "href": "https://api.spotify.com/v1/shows/x000000000000000000002",
+  "type": "show",
+  "uri": "spotify:show:x000000000000000000002"
+ },
+ "progress_ms": 1049,
+ "item": {
+  "audio_preview_url": null,
+  "description": "",
+  "duration_ms": 7454208,
+  "explicit": false,
+  "external_urls": {
+   "spotify": "https://open.spotify.com/episode/x000000000000000000003"
+  },
+  "href": "https://api.spotify.com/v1/episodes/x000000000000000000003",
+  "html_description": "",
+  "id": "x000000000000000000003",
+  "images": [
+   {
+    "height": 640,
+    "url": "https://i.scdn.co/image/example-episode-640",
+    "width": 640
+   },
+   {
+    "height": 300,
+    "url": "https://i.scdn.co/image/example-episode-300",
+    "width": 300
+   },
+   {
+    "height": 64,
+    "url": "https://i.scdn.co/image/example-episode-64",
+    "width": 64
+   }
+  ],
+  "is_externally_hosted": false,
+  "is_playable": true,
+  "language": "en",
+  "languages": [
+   "en"
+  ],
+  "name": "Example Episode",
+  "release_date": "2026-11-24",
+  "release_date_precision": "day",
+  "show": {
+   "copyrights": [],
+   "description": "",
+   "explicit": true,
+   "external_urls": {
+    "spotify": "https://open.spotify.com/show/x000000000000000000002"
+   },
+   "href": "https://api.spotify.com/v1/shows/x000000000000000000002",
+   "html_description": "",
+   "id": "x000000000000000000002",
+   "images": [
+    {
+     "height": 640,
+     "url": "https://i.scdn.co/image/example-show-640",
+     "width": 640
+    },
+    {
+     "height": 300,
+     "url": "https://i.scdn.co/image/example-show-300",
+     "width": 300
+    },
+    {
+     "height": 64,
+     "url": "https://i.scdn.co/image/example-show-64",
+     "width": 64
+    }
+   ],
+   "is_externally_hosted": false,
+   "languages": [
+    "en"
+   ],
+   "media_type": "mixed",
+   "name": "Example Show",
+   "total_episodes": 594,
+   "type": "show",
+   "uri": "spotify:show:x000000000000000000002"
+  },
+  "type": "episode",
+  "uri": "spotify:episode:x000000000000000000003"
+ },
+ "currently_playing_type": "episode",
+ "actions": {
+  "disallows": {
+   "pausing": true,
+   "skipping_prev": true,
+   "toggling_repeat_context": true,
+   "toggling_repeat_track": true
+  }
+ }
+}
