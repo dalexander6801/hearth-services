@@ -99,6 +99,16 @@ public class TomTomMapperTests
     }
 
     [Fact]
+    public void Reads_a_real_calculate_route_response()
+    {
+        // Captured 2026-12-01 for two public points in central Richmond, with the route geometry removed:
+        // 442 s live, 418 s historic, 334 s with no traffic.
+        var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "TomTom", "route-central-richmond.json"))).RootElement;
+
+        TomTomMapper.ToRoute(Downtown, json).ShouldBe(new CommuteRoute("downtown", "Downtown", 7, 7, 0, "Usual traffic"));
+    }
+
+    [Fact]
     public void The_request_carries_coordinates_and_asks_for_live_traffic()
     {
         var origin = new TomTomPlace { Latitude = 37.1234567, Longitude = -77.7654321 };

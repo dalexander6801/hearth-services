@@ -35,7 +35,7 @@ public sealed class SimulatedHousehold(StateStore store, IntegrationRegistry int
         new(id, title, start.ToUniversalTime(), start.AddMinutes(minutes).ToUniversalTime(), false, note);
 }
 
-/// <summary>Plausible commute times that respect the commute window, until a TomTom key is configured.</summary>
+/// <summary>Plausible commute times that respect the commute window, until TomTom has a key and route coordinates.</summary>
 public sealed class SimulatedCommute(
     StateStore store,
     IntegrationRegistry integrations,
@@ -45,7 +45,7 @@ public sealed class SimulatedCommute(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        integrations.Report("traffic", "Traffic", IntegrationStatus.Simulated, "No TomTom key configured");
+        integrations.Report("traffic", "Traffic", IntegrationStatus.Simulated, "TomTom needs a key and route coordinates");
         Refresh();
 
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), time);

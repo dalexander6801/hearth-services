@@ -69,7 +69,7 @@ internal static class TomTomMapper
 /// Live drive times from TomTom's Routing API, refreshed only inside the commute window so the
 /// free daily allowance is never approached.
 ///
-/// Written from the API documentation and not yet run with a real key.
+/// Checked with a real key on 2026-12-01: live, typical and free-flow times for both routes.
 /// </summary>
 public sealed partial class TomTomCommute(
     StateStore store,

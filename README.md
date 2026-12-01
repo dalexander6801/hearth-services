@@ -18,7 +18,7 @@ It listens on http://localhost:5210. With nothing configured, every integration 
 |---|---|---|
 | Weather | **Real** (Open-Meteo, no key). Falls back to a stand-in forecast with no network. | Nothing. Set `Weather:Provider` to `simulated` to turn the network call off. |
 | Philips Hue | **Real** (API v2 + event stream), checked against a bridge. Simulated when not paired. | Run `deploy/hue-pair.ps1 -Bridge <ip>` and press the link button |
-| Traffic | TomTom adapter written, **not yet run with a key**. Simulated by default. | `TomTom:ApiKey`, origin and destination coordinates |
+| Traffic | **Real** (TomTom Routing, every 5 minutes inside the commute window), checked with a key. Simulated until set up. | `TomTom:ApiKey` and the start and destination coordinates (`deploy/set-secret.ps1` on a PC, `/opt/hearth/.env` on the Pi) |
 | Spotify | **Real** (Web API, polled each second while playing), checked against an account. Simulated when not signed in. | Run `deploy/spotify-auth.ps1` once (needs `Spotify:ClientId`); repeat every six months |
 | Smart plugs | Simulated. Yours are Tuya (Smart Life), so they arrive through Home Assistant. | n/a |
 | Calendar, Nest, Ring | Simulated. Nest and Ring arrive through Home Assistant. | n/a |
