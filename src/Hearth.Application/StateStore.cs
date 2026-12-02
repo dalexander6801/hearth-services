@@ -31,6 +31,23 @@ public sealed class SliceChangedEventArgs(string name, object value) : EventArgs
 /// </summary>
 public sealed class StateStore
 {
+    // Every slice, in HomeState order. Change detection and Slice(name) both read from here, so a
+    // slice is either pushed and readable or (caught by the tests) neither.
+    private static readonly OrderedDictionary<string, Func<HomeState, object>> SliceReaders = new()
+    {
+        [Slices.Lights] = s => s.Lights,
+        [Slices.Plugs] = s => s.Plugs,
+        [Slices.Media] = s => s.Media,
+        [Slices.Weather] = s => s.Weather,
+        [Slices.Commute] = s => s.Commute,
+        [Slices.Calendar] = s => s.Calendar,
+        [Slices.Climate] = s => s.Climate,
+        [Slices.Door] = s => s.Door,
+        [Slices.Timers] = s => s.Timers,
+        [Slices.Routines] = s => s.Routines,
+        [Slices.System] = s => s.System,
+    };
+
     private readonly Lock _gate = new();
     private HomeState _state = HomeState.Empty;
 
@@ -48,6 +65,17 @@ public sealed class StateStore
         }
     }
 
+    /// <summary>The current value of the slice called <paramref name="name"/> (one of <see cref="Slices"/>).</summary>
+    public object Slice(string name)
+    {
+        if (!SliceReaders.TryGetValue(name, out var read))
+        {
+            throw new ArgumentOutOfRangeException(nameof(name), name, "There is no slice by that name.");
+        }
+
+        return read(Current);
+    }
+
     /// <summary>
     /// Applies <paramref name="change"/> atomically. It may run under a lock, so it must be quick
     /// and must not call back into the store.
@@ -61,36 +89,19 @@ public sealed class StateStore
         {
             var before = _state;
             _state = change(before);
-            Diff(before, _state, changes);
+            foreach (var (name, read) in SliceReaders)
+            {
+                var now = read(_state);
+                if (!Equals(read(before), now))
+                {
+                    changes.Add(new SliceChangedEventArgs(name, now));
+                }
+            }
         }
 
         foreach (var changed in changes)
         {
             Changed?.Invoke(this, changed);
-        }
-    }
-
-    private static void Diff(HomeState before, HomeState after, List<SliceChangedEventArgs> into)
-    {
-        Add(Slices.Lights, before.Lights, after.Lights);
-        Add(Slices.Plugs, before.Plugs, after.Plugs);
-        Add(Slices.Media, before.Media, after.Media);
-        Add(Slices.Weather, before.Weather, after.Weather);
-        Add(Slices.Commute, before.Commute, after.Commute);
-        Add(Slices.Calendar, before.Calendar, after.Calendar);
-        Add(Slices.Climate, before.Climate, after.Climate);
-        Add(Slices.Door, before.Door, after.Door);
-        Add(Slices.Timers, before.Timers, after.Timers);
-        Add(Slices.Routines, before.Routines, after.Routines);
-        Add(Slices.System, before.System, after.System);
-
-        void Add<T>(string name, T was, T now)
-            where T : class
-        {
-            if (!Equals(was, now))
-            {
-                into.Add(new SliceChangedEventArgs(name, now));
-            }
         }
     }
 }
