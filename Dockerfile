@@ -18,7 +18,9 @@ RUN dotnet publish src/Hearth.Api/Hearth.Api.csproj -c Release -o /app --no-rest
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
-ENV ASPNETCORE_URLS=http://+:8080
-EXPOSE 8080
+# Loopback only: the API has no authentication, so it must never listen on the network by default.
+# deploy/docker-compose.yml runs it with host networking on http://127.0.0.1:5210, behind the UI's
+# nginx. To listen anywhere else, set ASPNETCORE_URLS deliberately when running the container.
+ENV ASPNETCORE_URLS=http://127.0.0.1:5210
 USER app
 ENTRYPOINT ["dotnet", "Hearth.Api.dll"]

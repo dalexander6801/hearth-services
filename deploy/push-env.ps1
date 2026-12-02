@@ -15,7 +15,10 @@
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\deploy\push-env.ps1
 #>
-param([string] $PiHost = 'hearth-pi')
+param(
+    # An ~/.ssh/config alias, host name or address (optionally user@); never an ssh option.
+    [ValidatePattern('^[\w.@:][\w.@:-]*$')] [string] $PiHost = 'hearth-pi'
+)
 
 $ErrorActionPreference = 'Stop'
 $file = Join-Path $env:APPDATA 'Microsoft\UserSecrets\hearth-services-api\secrets.json'
@@ -35,17 +38,36 @@ $lines = @('# Written by deploy/push-env.ps1 from the PC''s user secrets. Do not
     ($kept | Where-Object { $_ -notmatch '^# Written by deploy/push-env.ps1' }) +
     ($settings.Keys | ForEach-Object { "$_=$($settings[$_])" })
 
-# Through a temporary file with Unix line endings, removed straight after.
-$temp = New-TemporaryFile
+# The content goes over ssh's standard input, never on a command line or into a file on this PC.
+# On the Pi, umask 077 makes .env.new mode 600 from the moment it exists (a stale one is removed
+# first, since writing into an existing file keeps its old mode), so no other user can ever read it.
+# The bytes are written to the ssh process directly: a PowerShell pipeline to a native program would
+# re-encode them and add Windows line endings.
+$payload = [Text.UTF8Encoding]::new($false).GetBytes(($lines -join "`n") + "`n")
+$remote = 'umask 077 && rm -f /opt/hearth/.env.new && cat > /opt/hearth/.env.new && chmod 600 /opt/hearth/.env.new && mv -f /opt/hearth/.env.new /opt/hearth/.env'
+$start = [Diagnostics.ProcessStartInfo]::new('ssh.exe')
+$start.Arguments = "-T $PiHost ""$remote"""
+$start.UseShellExecute = $false
+$start.RedirectStandardInput = $true
+# Process.Start wraps the redirected input in a writer using the console's input encoding, and when that
+# is UTF-8 with a byte-order mark it sends the mark first, which would corrupt the first line. So start
+# ssh while the console's input encoding is UTF-8 without one.
+$consoleEncoding = [Console]::InputEncoding
+[Console]::InputEncoding = [Text.UTF8Encoding]::new($false)
 try {
-    [IO.File]::WriteAllText($temp, (($lines -join "`n") + "`n"))
-    & scp.exe -q $temp "${PiHost}:/opt/hearth/.env.new"
-    if ($LASTEXITCODE -ne 0) { throw 'Copying to the Pi failed.' }
-    & ssh.exe $PiHost 'chmod 600 /opt/hearth/.env.new && mv /opt/hearth/.env.new /opt/hearth/.env'
-    if ($LASTEXITCODE -ne 0) { throw 'Installing the file on the Pi failed.' }
+    $ssh = [Diagnostics.Process]::Start($start)
 }
 finally {
-    Remove-Item $temp -ErrorAction SilentlyContinue
+    [Console]::InputEncoding = $consoleEncoding
+}
+try {
+    $ssh.StandardInput.BaseStream.Write($payload, 0, $payload.Length)
+    $ssh.StandardInput.Close()
+    $ssh.WaitForExit()
+    if ($ssh.ExitCode -ne 0) { throw 'Writing the file on the Pi failed.' }
+}
+finally {
+    $ssh.Dispose()
 }
 
 Write-Host "Wrote /opt/hearth/.env on $PiHost with: $($settings.Keys -join ', ')"

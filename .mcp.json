@@ -3,7 +3,7 @@
     "nuget": {
       "type": "stdio",
       "command": "dnx",
-      "args": ["NuGet.Mcp.Server", "--source", "https://api.nuget.org/v3/index.json", "--yes"]
+      "args": ["NuGet.Mcp.Server@1.4.23", "--source", "https://api.nuget.org/v3/index.json", "--yes"]
     },
     "context7": {
       "type": "http",

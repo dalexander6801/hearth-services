@@ -1,6 +1,17 @@
 # Runs on the Pi from /opt/hearth/hearth-services/deploy, with hearth-ui checked out beside
-# hearth-services. deploy.ps1 puts both there and runs `docker compose up -d --build`.
+# hearth-services. deploy.ps1 puts both there and runs `docker compose build --pull` and
+# `docker compose up -d`.
 # Not yet run on a Pi.
+#
+# Memory limits need the kernel's memory cgroup. If Raspberry Pi OS has it switched off, Docker
+# warns that the limit is discarded and runs the container without one.
+x-logging: &logging
+  # Bounded logs, so a chatty container cannot fill the SD card or SSD.
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
   services:
     build: ..
@@ -15,6 +26,14 @@ services:
     environment:
       ASPNETCORE_URLS: http://127.0.0.1:5210
       Spotify__TokenFile: /data/spotify-token.json
+    # Runs as the image's non-root `app` user on a high port, so it needs no capabilities at all.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Idles at roughly 100 MB; .NET sizes its heap to the limit.
+    mem_limit: 512m
+    logging: *logging
 
   ui:
     build: ../../hearth-ui
@@ -22,3 +41,9 @@ services:
     network_mode: host
     depends_on:
       - services
+    # nginx's master process starts as root and switches its workers to the nginx user, so the
+    # default capabilities stay; no-new-privileges only stops gaining more through setuid programs.
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    logging: *logging
