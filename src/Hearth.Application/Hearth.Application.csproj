@@ -3,7 +3,10 @@
     <ProjectReference Include="..\Hearth.Domain\Hearth.Domain.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <!-- For options, logging, hosting and DI abstractions without separate package references. -->
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- Only the abstractions: the host and ASP.NET come in with the API. -->
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+    <PackageReference Include="Microsoft.Extensions.Options" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
   </ItemGroup>
 </Project>
