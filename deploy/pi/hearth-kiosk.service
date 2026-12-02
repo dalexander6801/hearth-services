@@ -1,5 +1,5 @@
 # Shows the panel full-screen on the attached display: Cage (a single-window Wayland compositor)
-# running Chromium in kiosk mode. Restarts if either exits. Not yet run on a Pi.
+# running Chromium in kiosk mode. Restarts if either exits.
 [Unit]
 Description=Hearth kiosk
 After=systemd-user-sessions.service plymouth-quit-wait.service docker.service getty@tty1.service
@@ -23,6 +23,7 @@ ExecStart=/usr/bin/cage -s -- /usr/bin/chromium \
   --no-first-run --noerrdialogs --disable-infobars --disable-session-crashed-bubble \
   --disable-pinch --overscroll-history-navigation=0 --disable-features=Translate \
   --autoplay-policy=no-user-gesture-required \
+  --password-store=basic \
   http://localhost:8080
 Restart=always
 RestartSec=3

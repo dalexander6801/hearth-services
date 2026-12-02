@@ -1,12 +1,16 @@
 #!/usr/bin/env bash
-# One-time setup of a fresh Raspberry Pi OS Lite (64-bit) install as the Hearth panel.
+# One-time setup of a Raspberry Pi OS (64-bit, Bookworm) install as the Hearth panel. Works on the
+# Lite edition and on the desktop edition; on the desktop edition it turns off the desktop login
+# (LightDM) so the kiosk owns the screen from the next boot. The desktop stays installed. To get
+# it back:   sudo systemctl disable hearth-kiosk && sudo systemctl enable lightdm && sudo reboot
+#
 # Run on the Pi as the login user:   bash provision.sh
-# Safe to run again. Not yet run on a Pi; read it before you run it.
+# Safe to run again. Changes take effect at the next reboot.
 set -euo pipefail
 
 echo "== Packages"
 sudo apt-get update
-sudo apt-get install -y cage chromium seatd ddcutil ca-certificates curl
+sudo apt-get install -y cage chromium seatd ddcutil ca-certificates curl unattended-upgrades
 
 if ! command -v docker >/dev/null; then
   echo "== Docker"
@@ -26,7 +30,8 @@ sudo chown "$USER":"$USER" /opt/hearth
 # Writable by the container's app user (uid 1654): Spotify keeps its replacement refresh token here.
 sudo install -d -m 700 -o 1654 -g 1654 /opt/hearth/data
 if [ ! -f /opt/hearth/.env ]; then
-  sudo install -m 600 -o root -g root /dev/null /opt/hearth/.env
+  # docker compose reads this as the login user, so that user owns it; nobody else can read it.
+  install -m 600 /dev/null /opt/hearth/.env
   echo "Created an empty /opt/hearth/.env; fill it in from deploy/.env.example."
 fi
 
@@ -35,14 +40,20 @@ sudo install -m 644 "$(dirname "$0")/hearth-kiosk.service" /etc/systemd/system/h
 # The deploy script restarts the kiosk; allow just that without a password.
 echo "$USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart hearth-kiosk" | sudo tee /etc/sudoers.d/hearth-kiosk >/dev/null
 sudo chmod 440 /etc/sudoers.d/hearth-kiosk
+# A desktop login (LightDM on the desktop edition) would fight the kiosk for the screen.
+if [ -L /etc/systemd/system/display-manager.service ]; then
+  manager="$(basename "$(readlink -f /etc/systemd/system/display-manager.service)" .service)"
+  sudo systemctl disable "$manager"
+  echo "Turned off the desktop login ($manager) from the next boot."
+fi
 sudo systemctl daemon-reload
 sudo systemctl enable hearth-kiosk
 sudo systemctl set-default graphical.target
 
-echo "== Watchdog and updates"
+echo "== Watchdog"
+# systemd pets the Pi's hardware watchdog; if the system hangs for 15 s, the Pi reboots.
 sudo mkdir -p /etc/systemd/system.conf.d
 printf '[Manager]\nRuntimeWatchdogSec=15s\n' | sudo tee /etc/systemd/system.conf.d/watchdog.conf >/dev/null
-sudo apt-get install -y unattended-upgrades
 
 echo
-echo "Done. Log out and back in (for the docker group), deploy from the PC, then reboot."
+echo "Done. Deploy from the PC (deploy/deploy.ps1), then reboot the Pi to start the kiosk."

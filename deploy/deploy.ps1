@@ -4,24 +4,27 @@
 
 .DESCRIPTION
   Sends `git archive HEAD` of each repo over SSH, builds the containers on the Pi and reloads
-  the kiosk browser. Uncommitted changes are not deployed. Needs key-based SSH to the Pi and
-  pi/provision.sh to have been run there once.
-
-  Not yet run against a Pi.
+  the kiosk browser. Uncommitted changes are not deployed. Needs key-based SSH to the Pi (the
+  "hearth-pi" alias in ~/.ssh/config by default) and pi/provision.sh to have been run there once.
 
 .EXAMPLE
-  .\deploy\deploy.ps1 -PiHost hearth.local
+  .\deploy\deploy.ps1
+
+.EXAMPLE
+  .\deploy\deploy.ps1 -PiHost 192.168.1.20 -User pi
 #>
 param(
-    [Parameter(Mandatory)] [string] $PiHost,
-    [string] $User = 'pi',
+    # An ~/.ssh/config alias, or a host name or address.
+    [string] $PiHost = 'hearth-pi',
+    # Leave empty when the alias already names the user.
+    [string] $User = '',
     [string] $UiRepo = (Join-Path $PSScriptRoot '..\..\hearth-ui')
 )
 
 $ErrorActionPreference = 'Stop'
 $servicesRepo = Resolve-Path (Join-Path $PSScriptRoot '..')
 $uiRepo = Resolve-Path $UiRepo
-$target = "$User@$PiHost"
+$target = if ($User) { "$User@$PiHost" } else { $PiHost }
 
 function Send-Repo([string] $repo, [string] $name) {
     Write-Host "Sending $name..."
