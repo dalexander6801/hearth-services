@@ -97,7 +97,7 @@ public class HueResourcesTests
             ] } ]
             """)!;
 
-        resources.Apply(events).ShouldBeTrue();
+        resources.Apply(events).ShouldBe(HueChange.Changed);
 
         var rooms = resources.ToLightsState().Rooms;
         var office = rooms.Single(r => r.Name == "Office");
@@ -109,12 +109,71 @@ public class HueResourcesTests
         rooms.Single(r => r.Name == "Living room").ActiveSceneId.ShouldBeNull();
     }
 
-    [Fact]
-    public void Added_or_removed_resources_ask_for_a_full_reload()
+    [Theory]
+    [InlineData("""[ { "type": "add", "data": [ { "id": "light-new", "type": "light" } ] } ]""")]
+    [InlineData("""[ { "type": "delete", "data": [ { "id": "light-desk", "type": "light" } ] } ]""")]
+    [InlineData("""[ { "type": "add", "data": [ { "id": "room-new", "type": "room" } ] } ]""")]
+    [InlineData("""[ { "type": "update", "data": [ { "id": "light-desk", "type": "light", "on": { "on": true } } ] }, { "type": "delete", "data": [ { "id": "scene-relax", "type": "scene" } ] } ]""")]
+    public void Added_or_removed_resources_ask_for_a_full_reload(string message)
     {
-        var events = (JsonArray)JsonNode.Parse("""[ { "type": "add", "data": [ { "id": "light-new", "type": "light" } ] } ]""")!;
+        Loaded().Apply((JsonArray)JsonNode.Parse(message)!).ShouldBe(HueChange.Reload);
+    }
 
-        Loaded().Apply(events).ShouldBeFalse();
+    [Theory]
+    [InlineData("motion", """{ "motion": { "motion": true, "motion_valid": true } }""")]
+    [InlineData("light_level", """{ "light": { "light_level": 18000, "light_level_valid": true } }""")]
+    [InlineData("temperature", """{ "temperature": { "temperature": 21.5 } }""")]
+    [InlineData("zigbee_connectivity", """{ "status": "connectivity_issue" }""")]
+    [InlineData("device_power", """{ "power_state": { "battery_level": 80, "battery_state": "normal" } }""")]
+    [InlineData("button", """{ "button": { "last_event": "short_release" } }""")]
+    public void Events_about_resources_that_are_not_tracked_change_nothing(string type, string fields)
+    {
+        var change = (JsonObject)JsonNode.Parse(fields)!;
+        change["id"] = "sensor-1";
+        change["type"] = type;
+        var events = new JsonArray(new JsonObject { ["type"] = "update", ["data"] = new JsonArray(change) });
+
+        Loaded().Apply(events).ShouldBe(HueChange.Unchanged);
+    }
+
+    [Fact]
+    public void Updates_to_tracked_ids_that_are_not_loaded_change_nothing()
+    {
+        var events = (JsonArray)JsonNode.Parse("""
+            [ { "type": "update", "data": [
+                { "id": "light-elsewhere", "type": "light", "on": { "on": true } },
+                { "id": "group-elsewhere", "type": "grouped_light", "dimming": { "brightness": 10 } }
+            ] } ]
+            """)!;
+
+        Loaded().Apply(events).ShouldBe(HueChange.Unchanged);
+    }
+
+    [Fact]
+    public void An_update_that_repeats_known_values_changes_nothing()
+    {
+        var events = (JsonArray)JsonNode.Parse("""
+            [ { "type": "update", "data": [
+                { "id": "light-lamp", "type": "light", "on": { "on": true }, "dimming": { "brightness": 62.5 } }
+            ] } ]
+            """)!;
+
+        Loaded().Apply(events).ShouldBe(HueChange.Unchanged);
+    }
+
+    [Fact]
+    public void An_update_to_a_known_light_is_a_change()
+    {
+        var resources = Loaded();
+        var events = (JsonArray)JsonNode.Parse("""
+            [ { "type": "update", "data": [
+                { "id": "sensor-1", "type": "motion", "motion": { "motion": true } },
+                { "id": "light-lamp", "type": "light", "dimming": { "brightness": 30 } }
+            ] } ]
+            """)!;
+
+        resources.Apply(events).ShouldBe(HueChange.Changed);
+        resources.ToLightsState().Rooms.Single(r => r.Id == "room-living").Lights[0].Brightness.ShouldBe(30);
     }
 
     [Fact]
@@ -126,5 +185,19 @@ public class HueResourcesTests
         resources.GroupedLightFor("room-missing").ShouldBeNull();
         resources.RoomGroupedLights().Order().ShouldBe(["group-living", "group-office"]);
         resources.HasScene("scene-bright").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void The_whole_home_is_the_grouped_light_owned_by_the_bridge()
+    {
+        Loaded().HomeGroupedLight().ShouldBe("group-home");
+
+        var withoutHome = Loaded();
+        withoutHome.Load("grouped_light", new JsonArray(((JsonArray)JsonNode.Parse(Groups)!)
+            .OfType<JsonObject>()
+            .Where(g => g["owner"]!["rtype"]!.GetValue<string>() != "bridge_home")
+            .Select(g => (JsonNode)g.DeepClone())
+            .ToArray()));
+        withoutHome.HomeGroupedLight().ShouldBeNull();
     }
 }

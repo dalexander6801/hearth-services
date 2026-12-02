@@ -21,7 +21,7 @@ public sealed class SimulatedLighting(StateStore store, IntegrationRegistry inte
     public Task StartAsync(CancellationToken cancellationToken)
     {
         store.Update(state => state with { Lights = Seed() });
-        integrations.Report("hue", "Philips Hue", IntegrationStatus.Simulated, "No bridge configured");
+        integrations.Report(Integrations.Hue, IntegrationStatus.Simulated, "No bridge configured");
         return Task.CompletedTask;
     }
 
@@ -57,31 +57,35 @@ public sealed class SimulatedLighting(StateStore store, IntegrationRegistry inte
     }
 
     /// <summary>
-    /// What a Hue room does with a command: a scene wins (at the command's brightness, if given), then brightness
-    /// (which also turns the room on), then on/off.
+    /// What a Hue room does with a command: off wins (ignoring the rest), then a scene (at the command's brightness,
+    /// if given), then brightness (which also turns the room on), then on.
     /// </summary>
     internal static Room Apply(Room room, RoomCommand command)
     {
         var lights = room.Lights;
         var sceneId = room.ActiveSceneId;
 
-        if (command.SceneId is { } wanted && room.Scenes.Any(s => s.Id == wanted))
+        if (command.On is false)
+        {
+            lights = [.. lights.Select(l => l with { On = false })];
+            sceneId = null;
+        }
+        else if (command.SceneId is { } wanted && room.Scenes.Any(s => s.Id == wanted))
         {
             var preset = ScenePresets.First(p => wanted.EndsWith(":" + p.Id, StringComparison.Ordinal));
-            var level = command.Brightness is { } brightness ? Math.Clamp(brightness, 1, 100) : preset.Brightness;
+            var level = command.Brightness is { } brightness ? RoomCommand.NormalizeBrightness(brightness) : preset.Brightness;
             lights = [.. lights.Select(l => l with { On = true, Brightness = level, ColorTempK = preset.Kelvin, Color = null })];
             sceneId = wanted;
         }
         else if (command.Brightness is { } brightness)
         {
-            var level = Math.Clamp(brightness, 1, 100);
+            var level = RoomCommand.NormalizeBrightness(brightness);
             lights = [.. lights.Select(l => l with { On = true, Brightness = level })];
             sceneId = null;
         }
-        else if (command.On is { } on)
+        else if (command.On is true)
         {
-            lights = [.. lights.Select(l => l with { On = on })];
-            sceneId = on ? sceneId : null;
+            lights = [.. lights.Select(l => l with { On = true })];
         }
 
         var lit = lights.Where(l => l.On).ToList();

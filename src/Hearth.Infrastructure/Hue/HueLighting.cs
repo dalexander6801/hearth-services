@@ -1,8 +1,9 @@
 using System.Net.Http.Json;
 using System.Net.Security;
+using System.Net.Sockets;
+using System.Runtime.ExceptionServices;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using Hearth.Application;
 using Hearth.Domain;
@@ -23,13 +24,21 @@ public sealed class HueOptions
     public string? AppKey { get; set; }
 
     /// <summary>
-    /// SHA-256 fingerprint of the bridge's certificate (hex, colons optional). The bridge's
-    /// certificate is not signed by a public authority, so without this any certificate presented
-    /// at <see cref="BridgeAddress"/> is accepted.
+    /// SHA-256 fingerprint of the bridge's certificate (hex, colons optional). When set, only that certificate
+    /// is accepted. Without it any certificate presented at <see cref="BridgeAddress"/> is, and the integration
+    /// shows as degraded until deploy/hue-pair.ps1 records one.
     /// </summary>
     public string? CertificateSha256 { get; set; }
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(BridgeAddress) && !string.IsNullOrWhiteSpace(AppKey);
+
+    internal bool IsPinned => PinnedFingerprint is not null;
+
+    /// <summary>The fingerprint as bare hex, or null when none is configured.</summary>
+    internal string? PinnedFingerprint =>
+        string.IsNullOrWhiteSpace(CertificateSha256)
+            ? null
+            : CertificateSha256.Replace(":", "", StringComparison.Ordinal).Replace(" ", "", StringComparison.Ordinal);
 }
 
 /// <summary>
@@ -43,44 +52,48 @@ public sealed partial class HueLighting(
     StateStore store,
     IntegrationRegistry integrations,
     IHttpClientFactory httpClients,
+    IOptions<HueOptions> options,
+    TimeProvider time,
     ILogger<HueLighting> logger) : BackgroundService, ILightingProvider
 {
     public const string HttpClientName = "hue";
-    private const string Id = "hue";
-    private const string Name = "Philips Hue";
+    private const string UnpinnedDetail = "Bridge certificate not pinned: run deploy/hue-pair.ps1";
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan ReconnectDelay = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(10);
 
     private readonly Lock _gate = new();
     private readonly HueResources _resources = new();
+    private readonly bool _pinned = options.Value.IsPinned;
+    private bool _warnedUnpinned;
 
-    /// <summary>The handler for the "hue" client: validates the bridge's privately signed certificate.</summary>
+    internal TimeSpan ReconnectDelay { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long the event stream may take to answer with its response headers.</summary>
+    internal TimeSpan StreamConnectTimeout { get; set; } = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// How long the event stream may go without a line before it is given up and the bridge reloaded. A bridge
+    /// that loses power, or a Wi-Fi drop, leaves the connection half open and the stream silent for good.
+    /// </summary>
+    internal TimeSpan StreamIdleTimeout { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>The handler for the "hue" client: pins the bridge's privately signed certificate.</summary>
     public static SocketsHttpHandler CreateHandler(HueOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        var pinned = options.CertificateSha256?.Replace(":", "", StringComparison.Ordinal).Trim();
+        var pinned = options.PinnedFingerprint;
         return new SocketsHttpHandler
         {
+            ConnectTimeout = ConnectTimeout,
+            ConnectCallback = ConnectWithKeepAliveAsync,
             SslOptions = new SslClientAuthenticationOptions
             {
-                RemoteCertificateValidationCallback = (_, certificate, _, errors) =>
-                {
-                    if (errors == SslPolicyErrors.None)
-                    {
-                        return true;
-                    }
-
-                    if (certificate is null)
-                    {
-                        return false;
-                    }
-
-                    // The bridge's certificate chains to Signify's private root and names the bridge id, not its
-                    // address, so normal validation always fails. Pin it when a fingerprint is configured.
-                    using var presented = new X509Certificate2(certificate);
-                    return string.IsNullOrEmpty(pinned)
-                        || string.Equals(Convert.ToHexString(SHA256.HashData(presented.RawData)), pinned, StringComparison.OrdinalIgnoreCase);
-                },
+                // The bridge's certificate chains to Signify's private root and names the bridge id, not its
+                // address, so the usual validation says nothing either way: only the pin decides.
+                RemoteCertificateValidationCallback = (_, certificate, _, _) =>
+                    certificate is not null
+                    && (pinned is null
+                        || string.Equals(certificate.GetCertHashString(HashAlgorithmName.SHA256), pinned, StringComparison.OrdinalIgnoreCase)),
             },
         };
     }
@@ -90,13 +103,16 @@ public sealed partial class HueLighting(
         ArgumentNullException.ThrowIfNull(command);
 
         string? groupId;
-        bool sceneKnown;
+        string? sceneId = null;
         bool roomOn;
         lock (_gate)
         {
             groupId = _resources.GroupedLightFor(roomId);
-            sceneKnown = command.SceneId is { } sceneId && _resources.HasScene(sceneId);
             roomOn = groupId is not null && _resources.IsGroupOn(groupId);
+            if (command.SceneId is { } wanted && _resources.HasScene(wanted))
+            {
+                sceneId = wanted;
+            }
         }
 
         if (groupId is null)
@@ -104,9 +120,9 @@ public sealed partial class HueLighting(
             return false;
         }
 
-        if (sceneKnown)
+        if (sceneId is not null && HueResources.SceneRecallCommand(command) is { } recall)
         {
-            await PutAsync($"scene/{command.SceneId}", HueResources.SceneRecallCommand(command), cancellationToken);
+            await PutAsync($"scene/{sceneId}", recall, cancellationToken);
             return true;
         }
 
@@ -120,39 +136,68 @@ public sealed partial class HueLighting(
 
     public async Task SetAllAsync(bool on, CancellationToken cancellationToken)
     {
-        List<string> groups;
+        string? home;
+        List<string> rooms;
         lock (_gate)
         {
-            groups = [.. _resources.RoomGroupedLights()];
+            home = _resources.HomeGroupedLight();
+            rooms = [.. _resources.RoomGroupedLights()];
         }
 
-        foreach (var groupId in groups)
+        if (home is not null)
         {
-            await PutAsync($"grouped_light/{groupId}", new JsonObject { ["on"] = new JsonObject { ["on"] = on } }, cancellationToken);
+            await PutAsync($"grouped_light/{home}", OnCommand(on), cancellationToken);
+            return;
         }
+
+        // No whole-home group: one room failing must not leave the rest as they were.
+        var failures = new List<Exception>();
+        foreach (var groupId in rooms)
+        {
+            try
+            {
+                await PutAsync($"grouped_light/{groupId}", OnCommand(on), cancellationToken);
+            }
+            catch (Exception ex) when (ex.IsRecoverable(cancellationToken))
+            {
+                LogRoomCommandFailed(logger, groupId, ex);
+                failures.Add(ex);
+            }
+        }
+
+        if (failures.Count == 1)
+        {
+            ExceptionDispatchInfo.Throw(failures[0]);
+        }
+
+        if (failures.Count > 1)
+        {
+            throw new AggregateException("Some rooms did not answer.", failures);
+        }
+
+        static JsonObject OnCommand(bool on) => new() { ["on"] = new JsonObject { ["on"] = on } };
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        integrations.Report(Id, Name, IntegrationStatus.Offline, "Connecting to the bridge");
+        integrations.Report(Integrations.Hue, IntegrationStatus.Offline, "Connecting to the bridge");
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
                 await LoadAsync(stoppingToken);
-                integrations.Report(Id, Name, IntegrationStatus.Ok);
+                ReportConnected();
                 await ListenAsync(stoppingToken);
             }
-            catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or InvalidOperationException
-                || (ex is OperationCanceledException && !stoppingToken.IsCancellationRequested))
+            catch (Exception ex) when (ex.IsRecoverable(stoppingToken))
             {
                 LogDisconnected(logger, ex);
-                integrations.Report(Id, Name, IntegrationStatus.Offline, "Bridge unreachable");
+                integrations.Report(Integrations.Hue, IntegrationStatus.Offline, "Bridge unreachable");
             }
 
             try
             {
-                await Task.Delay(ReconnectDelay, stoppingToken);
+                await Task.Delay(ReconnectDelay, time, stoppingToken);
             }
             catch (OperationCanceledException)
             {
@@ -161,7 +206,24 @@ public sealed partial class HueLighting(
         }
     }
 
-    private async Task LoadAsync(CancellationToken cancellationToken)
+    private void ReportConnected()
+    {
+        if (_pinned)
+        {
+            integrations.Report(Integrations.Hue, IntegrationStatus.Ok);
+            return;
+        }
+
+        if (!_warnedUnpinned)
+        {
+            _warnedUnpinned = true;
+            LogUnpinned(logger);
+        }
+
+        integrations.Report(Integrations.Hue, IntegrationStatus.Degraded, UnpinnedDetail);
+    }
+
+    internal async Task LoadAsync(CancellationToken cancellationToken)
     {
         using var client = httpClients.CreateClient(HttpClientName);
         var loaded = new Dictionary<string, JsonArray>();
@@ -184,35 +246,62 @@ public sealed partial class HueLighting(
         Publish();
     }
 
-    /// <summary>Reads the event stream until it ends or a change arrives that needs a full reload.</summary>
-    private async Task ListenAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Reads the event stream until it ends, goes quiet for <see cref="StreamIdleTimeout"/>, or a change arrives
+    /// that needs a full reload. The client has no timeout of its own, since the stream stays open.
+    /// </summary>
+    /// <exception cref="TimeoutException">The bridge did not answer within <see cref="StreamConnectTimeout"/>.</exception>
+    internal async Task ListenAsync(CancellationToken cancellationToken)
     {
         using var client = httpClients.CreateClient(HttpClientName);
         using var request = new HttpRequestMessage(HttpMethod.Get, "eventstream/clip/v2");
         request.Headers.Accept.ParseAdd("text/event-stream");
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        response.EnsureSuccessStatusCode();
 
-        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(cancellationToken));
-        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        using var deadline = new CancellationTokenSource(StreamConnectTimeout, time);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, deadline.Token);
+        var streaming = false;
+        try
         {
-            if (HueResources.ParseEventLine(line) is not { } events)
+            using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, linked.Token);
+            response.EnsureSuccessStatusCode();
+
+            using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(linked.Token));
+            streaming = true;
+            deadline.CancelAfter(StreamIdleTimeout);
+            while (await reader.ReadLineAsync(linked.Token) is { } line)
             {
-                continue;
+                deadline.CancelAfter(StreamIdleTimeout);
+                if (HueResources.ParseEventLine(line) is not { } events)
+                {
+                    continue;
+                }
+
+                HueChange change;
+                lock (_gate)
+                {
+                    change = _resources.Apply(events);
+                }
+
+                if (change == HueChange.Reload)
+                {
+                    return;
+                }
+
+                if (change == HueChange.Changed)
+                {
+                    Publish();
+                }
+            }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException
+            && deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            if (!streaming)
+            {
+                throw new TimeoutException("The bridge did not open its event stream in time.", ex);
             }
 
-            bool merged;
-            lock (_gate)
-            {
-                merged = _resources.Apply(events);
-            }
-
-            if (!merged)
-            {
-                return;
-            }
-
-            Publish();
+            LogStreamIdle(logger, StreamIdleTimeout);
         }
     }
 
@@ -236,6 +325,38 @@ public sealed partial class HueLighting(
         response.EnsureSuccessStatusCode();
     }
 
+    /// <summary>
+    /// Connects with TCP keepalive, so a bridge that vanished without closing the connection (power cut, Wi-Fi
+    /// drop) fails the open event stream within a minute or two instead of leaving it waiting.
+    /// </summary>
+    private static async ValueTask<Stream> ConnectWithKeepAliveAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
+    {
+        var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try
+        {
+            socket.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.KeepAlive, true);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveTime, 30);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveInterval, 10);
+            socket.SetSocketOption(SocketOptionLevel.Tcp, SocketOptionName.TcpKeepAliveRetryCount, 3);
+            await socket.ConnectAsync(context.DnsEndPoint, cancellationToken);
+            return new NetworkStream(socket, ownsSocket: true);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
+
     [LoggerMessage(Level = LogLevel.Warning, Message = "Lost the Hue bridge; will reconnect")]
     private static partial void LogDisconnected(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Nothing from the Hue bridge's event stream for {Idle}; reconnecting")]
+    private static partial void LogStreamIdle(ILogger logger, TimeSpan idle);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The Hue bridge's certificate is not pinned, so any device at its address is trusted. Run deploy/hue-pair.ps1 to pin it")]
+    private static partial void LogUnpinned(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Hue grouped light {GroupId} did not take the command")]
+    private static partial void LogRoomCommandFailed(ILogger logger, string groupId, Exception exception);
 }
