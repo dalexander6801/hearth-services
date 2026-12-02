@@ -56,7 +56,10 @@ public sealed record Room(
 
 public sealed record LightsState(IReadOnlyList<Room> Rooms);
 
-/// <summary>Any subset; fields left null are not changed. A brightness with a scene recalls the scene at that brightness.</summary>
+/// <summary>
+/// Any subset; fields left null are not changed. <c>On = false</c> turns the room off and ignores the
+/// other fields. A brightness with a scene recalls the scene at that brightness.
+/// </summary>
 public sealed record RoomCommand(bool? On = null, int? Brightness = null, string? SceneId = null)
 {
     public const int MinBrightness = 1;
