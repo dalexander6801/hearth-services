@@ -24,8 +24,8 @@ public sealed class SimulatedHousehold(StateStore store, IntegrationRegistry int
             ]),
             Door = new DoorState(DoorEventKind.Person, clock.UtcNow.AddMinutes(-12), null),
         });
-        integrations.Report("calendar", "Calendar", IntegrationStatus.Simulated, "No calendar connected");
-        integrations.Report("ring", "Ring", IntegrationStatus.Simulated, "Needs Home Assistant");
+        integrations.Report(Integrations.Calendar, IntegrationStatus.Simulated, "No calendar connected");
+        integrations.Report(Integrations.Ring, IntegrationStatus.Simulated, "Needs Home Assistant");
         return Task.CompletedTask;
     }
 
@@ -45,7 +45,7 @@ public sealed class SimulatedCommute(
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        integrations.Report("traffic", "Traffic", IntegrationStatus.Simulated, "TomTom needs a key and route coordinates");
+        integrations.Report(Integrations.Traffic, IntegrationStatus.Simulated, "TomTom needs a key and route coordinates");
         Refresh();
 
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1), time);

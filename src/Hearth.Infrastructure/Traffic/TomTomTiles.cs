@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+using Hearth.Application;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -31,6 +33,12 @@ public sealed partial class TomTomTiles(
     // Its own cache, so the size limit applies to tiles alone.
     private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = CacheBytes });
 
+    // Fetches under way, so a map opening many views of one tile at once asks TomTom for it once.
+    private readonly ConcurrentDictionary<(MapLayer, int, int, int), Lazy<Task<byte[]?>>> _fetching = new();
+
+    // A fetch is shared by every caller waiting for it, so it is cancelled only when the app stops.
+    private readonly CancellationTokenSource _stopping = new();
+
     public bool IsAvailable => !string.IsNullOrWhiteSpace(options.Value.ApiKey);
 
     /// <summary>The tile, or null when there is no key, the address is out of range, or TomTom didn't answer.</summary>
@@ -48,29 +56,46 @@ public sealed partial class TomTomTiles(
             return new MapTile(cached, age);
         }
 
+        var fetch = _fetching.GetOrAdd(cacheKey, key => new Lazy<Task<byte[]?>>(() => FetchAsync(key, uri, age)));
+        var png = await fetch.Value.WaitAsync(cancellationToken);
+        return png is null ? null : new MapTile(png, age);
+    }
+
+    public void Dispose()
+    {
+        _stopping.Cancel();
+        _stopping.Dispose();
+        _cache.Dispose();
+    }
+
+    private async Task<byte[]?> FetchAsync((MapLayer Layer, int, int, int) key, Uri uri, TimeSpan age)
+    {
         try
         {
             using var client = httpClients.CreateClient(HttpClientName);
-            using var response = await client.GetAsync(uri, cancellationToken);
+            using var response = await client.GetAsync(uri, _stopping.Token);
             if (!response.IsSuccessStatusCode)
             {
                 // The request URI carries the key, so log the status only.
-                LogTileRefused(logger, layer, (int)response.StatusCode);
+                LogTileRefused(logger, key.Layer, (int)response.StatusCode);
                 return null;
             }
 
-            var png = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-            _cache.Set(cacheKey, png, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = age, Size = png.Length });
-            return new MapTile(png, age);
+            var png = await response.Content.ReadAsByteArrayAsync(_stopping.Token);
+            _cache.Set(key, png, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = age, Size = png.Length });
+            return png;
         }
-        catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
+        catch (Exception ex) when (ex.IsRecoverable(_stopping.Token))
         {
-            LogTileFailed(logger, layer, ex.GetType().Name);
+            LogTileFailed(logger, key.Layer, ex.GetType().Name);
             return null;
         }
+        finally
+        {
+            // The tile is cached by now, or failed and may be asked for again.
+            _fetching.TryRemove(key, out _);
+        }
     }
-
-    public void Dispose() => _cache.Dispose();
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "TomTom refused a {Layer} tile ({Status})")]
     private static partial void LogTileRefused(ILogger logger, MapLayer layer, int status);

@@ -31,12 +31,12 @@ internal static class OpenMeteoMapper
         $"&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset" +
         $"&temperature_unit=fahrenheit&timezone=auto&forecast_days=7&timeformat=unixtime"));
 
+    /// <summary>
+    /// The weather slice from a forecast response. An hour or a day with a value missing is left out
+    /// rather than losing the whole forecast.
+    /// </summary>
     public static WeatherState Map(JsonElement root, DateTimeOffset now, TimeZoneInfo zone)
     {
-        // With unix timestamps everything is UTC, except that a day's timestamp is its local
-        // midnight shifted to UTC; adding the offset back recovers the calendar date.
-        var offset = TimeSpan.FromSeconds(root.GetProperty("utc_offset_seconds").GetInt32());
-
         var currentJson = root.GetProperty("current");
         var currentCode = currentJson.GetProperty("weather_code").GetInt32();
         var current = new WeatherNow(currentJson.GetProperty("temperature_2m").GetDouble(), WmoCodes.Describe(currentCode), currentCode);
@@ -51,7 +51,7 @@ internal static class OpenMeteoMapper
         for (var i = 0; i < times.GetArrayLength() && hourly.Count < HoursShown; i++)
         {
             var at = DateTimeOffset.FromUnixTimeSeconds(times[i].GetInt64());
-            if (at <= currentHour || temps[i].ValueKind != JsonValueKind.Number)
+            if (at <= currentHour || temps[i].ValueKind != JsonValueKind.Number || codes[i].ValueKind != JsonValueKind.Number)
             {
                 continue;
             }
@@ -62,17 +62,22 @@ internal static class OpenMeteoMapper
 
         var dailyJson = root.GetProperty("daily");
         var days = dailyJson.GetProperty("time");
+        var dayCodes = dailyJson.GetProperty("weather_code");
+        var highs = dailyJson.GetProperty("temperature_2m_max");
+        var lows = dailyJson.GetProperty("temperature_2m_min");
         var daily = new List<DailyForecast>(days.GetArrayLength());
         for (var i = 0; i < days.GetArrayLength(); i++)
         {
-            var date = DateOnly.FromDateTime(DateTimeOffset.FromUnixTimeSeconds(days[i].GetInt64()).Add(offset).DateTime);
-            var code = dailyJson.GetProperty("weather_code")[i].GetInt32();
-            daily.Add(new DailyForecast(
-                date,
-                dailyJson.GetProperty("temperature_2m_max")[i].GetDouble(),
-                dailyJson.GetProperty("temperature_2m_min")[i].GetDouble(),
-                WmoCodes.Describe(code),
-                code));
+            if (dayCodes[i].ValueKind != JsonValueKind.Number || highs[i].ValueKind != JsonValueKind.Number || lows[i].ValueKind != JsonValueKind.Number)
+            {
+                continue;
+            }
+
+            // A day's timestamp is its local midnight in UTC. Converting with the zone, not the response's
+            // current offset, keeps the dates right for days after a clock change.
+            var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeSeconds(days[i].GetInt64()), zone).DateTime);
+            var code = dayCodes[i].GetInt32();
+            daily.Add(new DailyForecast(date, highs[i].GetDouble(), lows[i].GetDouble(), WmoCodes.Describe(code), code));
         }
 
         var sunrise = DateTimeOffset.FromUnixTimeSeconds(dailyJson.GetProperty("sunrise")[0].GetInt64());
@@ -125,8 +130,11 @@ public sealed partial class OpenMeteoWeather(
     ILogger<OpenMeteoWeather> logger) : BackgroundService
 {
     public const string HttpClientName = "open-meteo";
-    private const string Id = "weather";
-    private const string Name = "Weather";
+
+    private static readonly TimeSpan MinimumRefresh = TimeSpan.FromMinutes(1);
+
+    /// <summary>The configured refresh interval, but at least a minute: PeriodicTimer refuses zero or less.</summary>
+    internal static TimeSpan Interval(TimeSpan configured) => configured < MinimumRefresh ? MinimumRefresh : configured;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -135,13 +143,19 @@ public sealed partial class OpenMeteoWeather(
 
         if (!string.Equals(options.Value.Provider, "openMeteo", StringComparison.OrdinalIgnoreCase))
         {
-            integrations.Report(Id, Name, IntegrationStatus.Simulated, "Weather provider switched off");
+            integrations.Report(Integrations.Weather, IntegrationStatus.Simulated, "Weather provider switched off");
             return;
         }
 
-        integrations.Report(Id, Name, IntegrationStatus.Offline, "Waiting for first forecast");
+        integrations.Report(Integrations.Weather, IntegrationStatus.Offline, "Waiting for first forecast");
+        var every = Interval(options.Value.RefreshEvery);
+        if (every != options.Value.RefreshEvery)
+        {
+            LogRefreshTooOften(logger, options.Value.RefreshEvery, every);
+        }
+
         var hasForecast = false;
-        using var timer = new PeriodicTimer(options.Value.RefreshEvery, time);
+        using var timer = new PeriodicTimer(every, time);
         do
         {
             try
@@ -152,15 +166,14 @@ public sealed partial class OpenMeteoWeather(
                 using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(stoppingToken));
                 var weather = OpenMeteoMapper.Map(json.RootElement, clock.UtcNow, clock.Zone);
                 store.Update(state => state with { Weather = weather });
-                integrations.Report(Id, Name, IntegrationStatus.Ok);
+                integrations.Report(Integrations.Weather, IntegrationStatus.Ok);
                 hasForecast = true;
             }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException or InvalidOperationException
-                || (ex is OperationCanceledException && !stoppingToken.IsCancellationRequested))
+            catch (Exception ex) when (ex.IsRecoverable(stoppingToken))
             {
                 LogFetchFailed(logger, ex);
                 // A stale real forecast is still useful; with none at all the card shows sample data.
-                integrations.Report(Id, Name, hasForecast ? IntegrationStatus.Degraded : IntegrationStatus.Offline, "Forecast service unreachable");
+                integrations.Report(Integrations.Weather, hasForecast ? IntegrationStatus.Degraded : IntegrationStatus.Offline, "Forecast service unreachable");
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
@@ -168,4 +181,7 @@ public sealed partial class OpenMeteoWeather(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not refresh the weather forecast")]
     private static partial void LogFetchFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Weather refresh interval {Configured} is too short; refreshing every {Used}")]
+    private static partial void LogRefreshTooOften(ILogger logger, TimeSpan configured, TimeSpan used);
 }
