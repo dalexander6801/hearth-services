@@ -11,7 +11,7 @@ namespace Hearth.Infrastructure.Simulated;
 /// </summary>
 public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integrations, TimeProvider time) : BackgroundService, IMediaProvider
 {
-    private static readonly Track[] Playlist =
+    private static readonly Track[] Tracks =
     [
         new("Paper Lanterns", "The Low Tide", "Harbour Songs", null, 214_000),
         new("Slow Orbit", "Marlowe Quartet", "Night Maps", null, 187_000),
@@ -20,36 +20,29 @@ public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integra
         new("Last Train Home", "The Low Tide", "Harbour Songs", null, 228_000),
     ];
 
-    private readonly Lock _gate = new();
-    private int _index;
+    internal static IReadOnlyList<Track> Playlist => Tracks;
 
     public Task ControlAsync(MediaAction action, CancellationToken cancellationToken)
     {
-        switch (action)
+        var now = time.GetUtcNow();
+        store.Update(state => state with
         {
-            case MediaAction.Play:
-                store.Update(state => state with { Media = state.Media with { IsPlaying = true, ProgressAt = time.GetUtcNow() } });
-                break;
-            case MediaAction.Pause:
-                store.Update(state => state with
-                {
-                    Media = state.Media with { IsPlaying = false, ProgressMs = Position(state.Media, time.GetUtcNow()), ProgressAt = time.GetUtcNow() },
-                });
-                break;
-            case MediaAction.Next:
-                Skip(1);
-                break;
-            case MediaAction.Previous:
-                Skip(-1);
-                break;
-        }
-
+            Media = action switch
+            {
+                // Already playing: nothing to do. Resuming keeps the position it paused at.
+                MediaAction.Play when !state.Media.IsPlaying => state.Media with { IsPlaying = true, ProgressAt = now },
+                MediaAction.Pause when state.Media.IsPlaying => state.Media with { IsPlaying = false, ProgressMs = state.Media.PositionAt(now), ProgressAt = now },
+                MediaAction.Next => Skipped(state.Media, 1, now),
+                MediaAction.Previous => Skipped(state.Media, -1, now),
+                _ => state.Media,
+            },
+        });
         return Task.CompletedTask;
     }
 
     public Task SetVolumeAsync(int volume, CancellationToken cancellationToken)
     {
-        store.Update(state => state with { Media = state.Media with { Volume = Math.Clamp(volume, 0, 100) } });
+        store.Update(state => state with { Media = state.Media with { Volume = MediaState.NormalizeVolume(volume) } });
         return Task.CompletedTask;
     }
 
@@ -69,13 +62,8 @@ public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integra
     /// <summary>Where playback is at <paramref name="now"/>, given the last sampled position.</summary>
     internal static int Position(MediaState media, DateTimeOffset now)
     {
-        if (!media.IsPlaying || media.Track is null)
-        {
-            return media.ProgressMs;
-        }
-
-        var position = media.ProgressMs + (long)(now - media.ProgressAt).TotalMilliseconds;
-        return (int)Math.Clamp(position, 0, media.Track.DurationMs);
+        ArgumentNullException.ThrowIfNull(media);
+        return media.PositionAt(now);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -84,7 +72,7 @@ public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integra
         {
             Media = new MediaState(
                 true,
-                Playlist[0],
+                Tracks[0],
                 62_000,
                 time.GetUtcNow(),
                 35,
@@ -97,28 +85,26 @@ public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integra
                 ],
                 []),
         });
-        integrations.Report("spotify", "Spotify", IntegrationStatus.Simulated, "Not connected yet");
+        integrations.Report(Integrations.Spotify, IntegrationStatus.Simulated, "Not connected yet");
 
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1), time);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            var media = store.Current.Media;
-            if (media is { IsPlaying: true, Track: not null } && Position(media, time.GetUtcNow()) >= media.Track.DurationMs)
-            {
-                Skip(1);
-            }
+            var now = time.GetUtcNow();
+            store.Update(state => state.Media is { IsPlaying: true, Track: { } track } media && media.PositionAt(now) >= track.DurationMs
+                ? state with { Media = Skipped(media, 1, now) }
+                : state);
         }
     }
 
-    private void Skip(int by)
+    /// <summary>
+    /// The next or previous track, worked out from the track the store holds, so that concurrent skips
+    /// each move on from the one before.
+    /// </summary>
+    private static MediaState Skipped(MediaState media, int by, DateTimeOffset now)
     {
-        Track track;
-        lock (_gate)
-        {
-            _index = ((_index + by) % Playlist.Length + Playlist.Length) % Playlist.Length;
-            track = Playlist[_index];
-        }
-
-        store.Update(state => state with { Media = state.Media with { Track = track, ProgressMs = 0, ProgressAt = time.GetUtcNow() } });
+        var current = media.Track is { } track ? Math.Max(0, Array.IndexOf(Tracks, track)) : 0;
+        var next = ((current + by) % Tracks.Length + Tracks.Length) % Tracks.Length;
+        return media with { Track = Tracks[next], ProgressMs = 0, ProgressAt = now };
     }
 }

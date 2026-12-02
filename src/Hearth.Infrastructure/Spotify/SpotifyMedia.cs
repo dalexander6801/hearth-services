@@ -27,8 +27,6 @@ public sealed partial class SpotifyMedia(
     ILogger<SpotifyMedia> logger) : BackgroundService, IMediaProvider
 {
     public const string HttpClientName = "spotify";
-    private const string Id = "spotify";
-    private const string Name = "Spotify";
     private static readonly Uri Api = new("https://api.spotify.com/v1/");
     private static readonly TimeSpan WhilePlaying = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan WhileIdle = TimeSpan.FromSeconds(5);
@@ -63,7 +61,7 @@ public sealed partial class SpotifyMedia(
 
     public async Task SetVolumeAsync(int volume, CancellationToken cancellationToken)
     {
-        await SendAsync(HttpMethod.Put, $"me/player/volume?volume_percent={Math.Clamp(volume, 0, 100)}", null, cancellationToken);
+        await SendAsync(HttpMethod.Put, $"me/player/volume?volume_percent={MediaState.NormalizeVolume(volume)}", null, cancellationToken);
         Poke();
     }
 
@@ -83,7 +81,7 @@ public sealed partial class SpotifyMedia(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        integrations.Report(Id, Name, IntegrationStatus.Offline, "Connecting to Spotify");
+        integrations.Report(Integrations.Spotify, IntegrationStatus.Offline, "Connecting to Spotify");
         while (!stoppingToken.IsCancellationRequested)
         {
             var wait = WhileIdle;
@@ -91,12 +89,12 @@ public sealed partial class SpotifyMedia(
             {
                 wait = await PollAsync(stoppingToken);
                 var notice = tokens.ExpiryNotice();
-                integrations.Report(Id, Name, notice is null ? IntegrationStatus.Ok : IntegrationStatus.Degraded, notice);
+                integrations.Report(Integrations.Spotify, notice is null ? IntegrationStatus.Ok : IntegrationStatus.Degraded, notice);
             }
             catch (SpotifySignInExpiredException ex)
             {
                 LogSignInExpired(logger, ex.Message);
-                integrations.Report(Id, Name, IntegrationStatus.Offline, "Spotify sign-in expired. Run deploy/spotify-auth.ps1 on the PC.");
+                integrations.Report(Integrations.Spotify, IntegrationStatus.Offline, "Spotify sign-in expired. Run deploy/spotify-auth.ps1 on the PC.");
                 wait = AfterSignInExpired;
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.TooManyRequests)
@@ -104,11 +102,11 @@ public sealed partial class SpotifyMedia(
                 LogRateLimited(logger, _retryAfter.TotalSeconds);
                 wait = _retryAfter;
             }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException
-                || (ex is OperationCanceledException && !stoppingToken.IsCancellationRequested))
+            catch (Exception ex) when (ex.IsRecoverable(stoppingToken))
             {
-                LogPollFailed(logger, ex.GetType().Name);
-                integrations.Report(Id, Name, IntegrationStatus.Degraded, "Spotify unreachable");
+                // The type and status only: messages can carry request URLs.
+                LogPollFailed(logger, ex is HttpRequestException { StatusCode: { } status } ? $"HTTP {(int)status}" : ex.GetType().Name);
+                integrations.Report(Integrations.Spotify, IntegrationStatus.Degraded, "Spotify unreachable");
             }
 
             try
