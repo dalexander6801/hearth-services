@@ -351,7 +351,7 @@ public sealed partial class HueLighting(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Lost the Hue bridge; will reconnect")]
     private static partial void LogDisconnected(ILogger logger, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Nothing from the Hue bridge's event stream for {Idle}; reconnecting")]
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Nothing from the Hue bridge's event stream for {Idle}; reconnecting")]
     private static partial void LogStreamIdle(ILogger logger, TimeSpan idle);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "The Hue bridge's certificate is not pinned, so any device at its address is trusted. Run deploy/hue-pair.ps1 to pin it")]
