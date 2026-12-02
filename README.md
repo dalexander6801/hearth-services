@@ -17,13 +17,16 @@ It listens on http://localhost:5210. With nothing configured, every integration 
 | Integration | State | To switch on the real one |
 |---|---|---|
 | Weather | **Real** (Open-Meteo, no key). Falls back to a stand-in forecast with no network. | Nothing. Set `Weather:Provider` to `simulated` to turn the network call off. |
-| Philips Hue | **Real** (API v2 + event stream), checked against a bridge. Simulated when not paired. | Run `deploy/hue-pair.ps1 -Bridge <ip>` and press the link button |
+| Philips Hue | **Real** (API v2 + event stream, directly to the bridge on the LAN), checked against a bridge. Simulated when not paired. The bridge certificate is pinned by its SHA-256; without the pin Hue shows as Degraded. | Run `deploy/hue-pair.ps1 -Bridge <ip>` and press the link button; it stores the address, key and certificate fingerprint |
 | Traffic | **Real** (TomTom Routing, every 5 minutes inside the commute window), checked with a key. Simulated until set up. | `TomTom:ApiKey` and the start and destination coordinates (`deploy/set-secret.ps1` on a PC, `/opt/hearth/.env` on the Pi) |
 | Spotify | **Real** (Web API, polled each second while playing), checked against an account. Simulated when not signed in. | Run `deploy/spotify-auth.ps1` once (needs `Spotify:ClientId`); repeat every six months |
-| Smart plugs | Simulated. Yours are Tuya (Smart Life), so they arrive through Home Assistant. | n/a |
-| Calendar, Nest, Ring | Simulated. Nest and Ring arrive through Home Assistant. | n/a |
+| Nest thermostat | **Real** (Google Smart Device Management API, directly, no Home Assistant; read once a minute), checked against a thermostat. Simulated until set up. | A Google Device Access project and OAuth client (steps in [deploy/.env.example](deploy/.env.example)), then run `deploy/nest-auth.ps1 -ProjectId <id> -ClientId <id>` once |
+| Smart plugs | Simulated. Yours are Tuya (Smart Life), so they will arrive through Home Assistant. | n/a |
+| Calendar, Ring | Simulated. Ring will arrive through Home Assistant. | n/a |
 
 Settings are ordinary .NET configuration: `appsettings.json` for the non-secret defaults, environment variables for everything else (`Hue__AppKey=...`). [deploy/.env.example](deploy/.env.example) lists them. On a development PC, secrets can also go in .NET user secrets (`dotnet user-secrets --project src/Hearth.Api`), which live in your profile rather than the repo; the API reads them when it runs in Development, and the tests never do.
+
+The sign-in scripts ask for no more than the backend uses. `spotify-auth.ps1` requests only `user-read-playback-state` and `user-modify-playback-state`; a refresh token keeps the scopes it was approved with, so if yours was made by an earlier version of the script (which also asked for playlists, saved tracks and recent plays), run it again to switch to the smaller set.
 
 The commute card only appears inside the commute window (weekdays 6 to 9 a.m. by default). Set `Commute:AlwaysActive` to `true` to see it at other times.
 
@@ -56,4 +59,4 @@ dotnet test
 
 ## Deploying to the Pi
 
-`deploy/pi/provision.sh` sets up a fresh Raspberry Pi OS Lite install (Cage, Chromium, Docker, the kiosk service). `deploy/deploy.ps1 -PiHost hearth.local` then ships both repos and restarts the panel. These scripts have not been run on a Pi yet.
+`deploy/pi/provision.sh` sets up a fresh Raspberry Pi OS install (Cage, Chromium, Docker from Docker's signed apt repository, daily unattended security upgrades, the kiosk service). `deploy/deploy.ps1 -PiHost hearth.local` then ships both repos, rebuilds the containers on fresh base images (`docker compose build --pull`) and restarts the panel. `deploy/push-env.ps1` copies the PC's user secrets to `/opt/hearth/.env` on the Pi, which is mode 600 from the moment it is written. The API container runs as a non-root user with no capabilities, and both containers have `no-new-privileges` and memory limits. These scripts have not been run on a Pi yet.

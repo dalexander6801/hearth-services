@@ -5,6 +5,14 @@ Research and plan only. No app code exists yet. "Hearth" is a working name; rena
 
 Prices and free tiers were checked on 2026-11-30. Items marked **(verify)** had conflicting sources and should be confirmed on the vendor page when you create the account.
 
+> **As built (2026-12-01).** This is the plan as written before any code. Where the code went another way, the [README](../README.md) is current. The differences that concern how integrations connect:
+>
+> - **Nest** connects directly through Google's Smart Device Management API (`src/Hearth.Infrastructure/Nest`, set up with `deploy/nest-auth.ps1`), not through Home Assistant.
+> - **Hue** pins the bridge certificate's own SHA-256 fingerprint (read by `deploy/hue-pair.ps1`, which also pins the pairing request to it), rather than Signify's root CA.
+> - **Secrets** are in `/opt/hearth/.env`, owned by the login user with mode 600 (docker compose reads it as that user), not root-owned. There is no SQLite yet: Spotify's rotated refresh token is kept in a file in `/opt/hearth/data`, which only the container's user can read.
+> - **Spotify** asks only for the playback scopes the backend uses (read and control playback); playlists and library browsing are not built.
+> - **Plugs, calendar and Ring** are still simulated; plugs and Ring are planned through Home Assistant.
+
 ## Decisions at a glance
 
 | Decision | Recommendation | Alternative |
@@ -521,7 +529,7 @@ Persistent left rail with five destinations, plus sheets that slide over the cur
 | Orientation | Landscape | As planned |
 | Spotify | Premium; panel controls other speakers only | #23 not needed for the panel itself |
 | Speakers | Sonos in one room; a Bluetooth device in another | Sonos works via Spotify Connect. Bluetooth room needs Pi pairing (#23) or a Connect streamer |
-| Thermostat | Nest | Via Home Assistant: Google Device Access ($5 one-time) or Matter on newer models |
+| Thermostat | Nest | Via Home Assistant: Google Device Access ($5 one-time) or Matter on newer models. **Built instead as a direct adapter** on Google Device Access (2026-12-01; see "As built" at the top) |
 | Cameras | Ring | Home Assistant Ring integration, cloud-based. Doorbell popup yes, live grid best-effort |
 | Home Assistant | Not running today | Added as first v2 item |
 | Commute | Two work destinations in Richmond, VA; both leave between 6 and 9 a.m. Addresses live in local config, not in git | About 72 route requests/day. Free on TomTom and also within Google's free tier |
