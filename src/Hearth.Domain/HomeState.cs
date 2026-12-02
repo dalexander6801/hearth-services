@@ -3,6 +3,10 @@ namespace Hearth.Domain;
 // Everything the wall panel shows, as one immutable snapshot split into slices. These records are
 // the wire contract: hearth-ui/src/api/types.ts mirrors them one for one (camelCase JSON, enums as
 // camelCase strings). Change both sides together.
+//
+// The rules every provider shares (ranges, rounding, predicted state) live here as constants and
+// methods. Neither is serialized, so they never change the wire shape; never add instance
+// properties for them.
 
 public sealed record HomeState(
     LightsState Lights,
@@ -53,7 +57,14 @@ public sealed record Room(
 public sealed record LightsState(IReadOnlyList<Room> Rooms);
 
 /// <summary>Any subset; fields left null are not changed. A brightness with a scene recalls the scene at that brightness.</summary>
-public sealed record RoomCommand(bool? On = null, int? Brightness = null, string? SceneId = null);
+public sealed record RoomCommand(bool? On = null, int? Brightness = null, string? SceneId = null)
+{
+    public const int MinBrightness = 1;
+    public const int MaxBrightness = 100;
+
+    /// <summary>A room brightness the lights can show: 0 would mean off, which is <see cref="On"/>'s job.</summary>
+    public static int NormalizeBrightness(int brightness) => Math.Clamp(brightness, MinBrightness, MaxBrightness);
+}
 
 public sealed record Plug(string Id, string Name, bool On, double? Watts);
 
@@ -83,7 +94,23 @@ public sealed record MediaState(
     bool Shuffle,
     RepeatMode Repeat,
     IReadOnlyList<MediaDevice> Devices,
-    IReadOnlyList<MediaAction> Disallowed);
+    IReadOnlyList<MediaAction> Disallowed)
+{
+    public const int MaxVolume = 100;
+
+    public static int NormalizeVolume(int volume) => Math.Clamp(volume, 0, MaxVolume);
+
+    /// <summary>Where playback is at <paramref name="now"/>, given the last sampled position: it advances only while playing, within the track.</summary>
+    public int PositionAt(DateTimeOffset now)
+    {
+        if (!IsPlaying || Track is null)
+        {
+            return ProgressMs;
+        }
+
+        return (int)Math.Clamp(ProgressMs + (long)(now - ProgressAt).TotalMilliseconds, 0, Track.DurationMs);
+    }
+}
 
 // Weather. Codes are WMO weather interpretation codes, as Open-Meteo reports them.
 
@@ -127,7 +154,27 @@ public enum ClimateMode { Heat, Cool, Off }
 
 public enum ClimateAction { Heating, Cooling, Idle }
 
-public sealed record ClimateState(double CurrentF, double TargetF, ClimateMode Mode, ClimateAction Action);
+public sealed record ClimateState(double CurrentF, double TargetF, ClimateMode Mode, ClimateAction Action)
+{
+    public const double MinTargetF = 50;
+    public const double MaxTargetF = 90;
+
+    /// <summary>A target the thermostat takes: whole degrees, inside the range.</summary>
+    public static double NormalizeTarget(double targetF) => Math.Clamp(Math.Round(targetF), MinTargetF, MaxTargetF);
+
+    /// <summary>This state with a new (normalized) target, and the action the system will take for it, as the panel predicts it.</summary>
+    public ClimateState WithTarget(double targetF)
+    {
+        var target = NormalizeTarget(targetF);
+        var action = Mode switch
+        {
+            ClimateMode.Heat when target > CurrentF => ClimateAction.Heating,
+            ClimateMode.Cool when target < CurrentF => ClimateAction.Cooling,
+            _ => ClimateAction.Idle,
+        };
+        return this with { TargetF = target, Action = action };
+    }
+}
 
 // Front door
 

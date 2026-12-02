@@ -5,6 +5,12 @@ namespace Hearth.Application;
 /// <summary>Where each integration reports how it is doing; shown on the panel's health screen.</summary>
 public sealed class IntegrationRegistry(StateStore store)
 {
+    public void Report(IntegrationInfo integration, IntegrationStatus status, string? detail = null)
+    {
+        ArgumentNullException.ThrowIfNull(integration);
+        Report(integration.Id, integration.Name, status, detail);
+    }
+
     public void Report(string id, string name, IntegrationStatus status, string? detail = null)
     {
         var entry = new Integration(id, name, status, detail);
