@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "hearth-services",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Hearth.Api", "--launch-profile", "http"],
+      "port": 5210
+    },
+    {
+      "name": "hearth-ui",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "../hearth-ui", "run", "dev"],
+      "port": 5177
+    }
+  ]
+}
