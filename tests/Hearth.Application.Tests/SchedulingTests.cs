@@ -59,6 +59,46 @@ public class SchedulingTests
     }
 
     [Fact]
+    public void A_long_label_is_cut_to_the_maximum_length()
+    {
+        var timers = new TimerService(new StateStore(), TimeProvider.System);
+
+        var timer = timers.Add("  " + new string('x', 10_000) + "  ", 60);
+
+        timer.ShouldNotBeNull();
+        timer.Label.ShouldBe(new string('x', TimerService.MaxLabelLength));
+    }
+
+    [Fact]
+    public void A_label_is_trimmed_after_it_is_cut()
+    {
+        var timers = new TimerService(new StateStore(), TimeProvider.System);
+        var label = new string('a', TimerService.MaxLabelLength - 1) + " b";
+
+        timers.Add(label, 60)!.Label.ShouldBe(new string('a', TimerService.MaxLabelLength - 1));
+    }
+
+    [Fact]
+    public void Cutting_a_label_never_splits_an_emoji()
+    {
+        var timers = new TimerService(new StateStore(), TimeProvider.System);
+        var prefix = new string('a', TimerService.MaxLabelLength - 1);
+
+        timers.Add(prefix + "\U0001F373 eggs", 60)!.Label.ShouldBe(prefix);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void A_timer_without_a_label_is_called_timer(string? label)
+    {
+        var timers = new TimerService(new StateStore(), TimeProvider.System);
+
+        timers.Add(label, 60)!.Label.ShouldBe("Timer");
+    }
+
+    [Fact]
     public void Timers_are_capped()
     {
         var timers = new TimerService(new StateStore(), TimeProvider.System);
