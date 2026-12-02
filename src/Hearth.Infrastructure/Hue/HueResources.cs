@@ -3,6 +3,19 @@ using Hearth.Domain;
 
 namespace Hearth.Infrastructure.Hue;
 
+/// <summary>What an event-stream message did to the local copy of the bridge's resources.</summary>
+internal enum HueChange
+{
+    /// <summary>Nothing tracked changed: the message was about other resources, or repeated known values.</summary>
+    Unchanged,
+
+    /// <summary>Tracked resources changed in place; the lights slice needs publishing.</summary>
+    Changed,
+
+    /// <summary>Tracked resources were added or removed, which calls for a full reload.</summary>
+    Reload,
+}
+
 /// <summary>
 /// A local copy of the bridge's resources (Hue API v2), keyed by resource id. Loaded in full on
 /// connect, then kept current by merging event-stream updates, and mapped to the lights slice.
@@ -29,29 +42,39 @@ internal sealed class HueResources
     }
 
     /// <summary>
-    /// Applies one event-stream message (a JSON array of events).
+    /// Applies one event-stream message (a JSON array of events). Most of the stream is about resources
+    /// this copy doesn't track (motion, light level, connectivity, battery), and those change nothing.
     /// </summary>
-    /// <returns>False when resources were added or removed, which calls for a full reload.</returns>
-    public bool Apply(JsonArray events)
+    public HueChange Apply(JsonArray events)
     {
+        ArgumentNullException.ThrowIfNull(events);
+        var outcome = HueChange.Unchanged;
         foreach (var e in events.OfType<JsonObject>())
         {
+            var changes = (e["data"] as JsonArray ?? []).OfType<JsonObject>();
             if (Text(e, "type") != "update")
             {
-                return false;
+                // add or delete: only a tracked type changes which rooms, lights and scenes exist.
+                if (changes.Any(c => Text(c, "type") is { } type && _byType.ContainsKey(type)))
+                {
+                    return HueChange.Reload;
+                }
+
+                continue;
             }
 
-            foreach (var change in (e["data"] as JsonArray ?? []).OfType<JsonObject>())
+            foreach (var change in changes)
             {
                 if (Text(change, "type") is { } type && Text(change, "id") is { } id
-                    && _byType.TryGetValue(type, out var resources) && resources.TryGetValue(id, out var resource))
+                    && _byType.TryGetValue(type, out var resources) && resources.TryGetValue(id, out var resource)
+                    && Merge(resource, change))
                 {
-                    Merge(resource, change);
+                    outcome = HueChange.Changed;
                 }
             }
         }
 
-        return true;
+        return outcome;
     }
 
     /// <summary>
@@ -70,19 +93,31 @@ internal sealed class HueResources
     public IEnumerable<string> RoomGroupedLights() =>
         _byType["room"].Keys.Select(GroupedLightFor).OfType<string>();
 
+    /// <summary>The grouped light for every light on the bridge (owned by <c>bridge_home</c>), if the bridge has one.</summary>
+    public string? HomeGroupedLight() =>
+        _byType["grouped_light"].Values.FirstOrDefault(g => Text(g, "owner", "rtype") == "bridge_home") is { } group ? Text(group, "id") : null;
+
     public bool HasScene(string sceneId) => _byType["scene"].ContainsKey(sceneId);
 
     public bool IsGroupOn(string groupId) =>
         _byType["grouped_light"].TryGetValue(groupId, out var group) && group["on"]?["on"]?.GetValue<bool>() == true;
 
-    /// <summary>The body of a <c>PUT /resource/scene/{id}</c> that recalls the scene, at the command's brightness if it has one.</summary>
-    public static JsonObject SceneRecallCommand(RoomCommand command)
+    /// <summary>
+    /// The body of a <c>PUT /resource/scene/{id}</c> that recalls the scene, at the command's brightness if it has one,
+    /// or null for a command that switches the room off (which ignores the scene).
+    /// </summary>
+    public static JsonObject? SceneRecallCommand(RoomCommand command)
     {
         ArgumentNullException.ThrowIfNull(command);
+        if (command.On is false)
+        {
+            return null;
+        }
+
         var recall = new JsonObject { ["action"] = "active" };
         if (command.Brightness is { } brightness)
         {
-            recall["dimming"] = new JsonObject { ["brightness"] = Math.Clamp(brightness, 1, 100) };
+            recall["dimming"] = new JsonObject { ["brightness"] = RoomCommand.NormalizeBrightness(brightness) };
         }
 
         return new JsonObject { ["recall"] = recall };
@@ -94,22 +129,27 @@ internal sealed class HueResources
     /// <remarks>
     /// Sending <c>on</c> to a room switches on every light in it, so a brightness change on a room that is already
     /// on carries only <c>dimming</c>: it dims the lights that are on and leaves the others off, as the Hue app does.
+    /// A command with <c>On = false</c> switches the room off and ignores the rest.
     /// </remarks>
     public static JsonObject? GroupedLightCommand(RoomCommand command, bool roomOn)
     {
         ArgumentNullException.ThrowIfNull(command);
         var body = new JsonObject();
-        if (command.Brightness is { } brightness)
+        if (command.On is false)
         {
-            body["dimming"] = new JsonObject { ["brightness"] = Math.Clamp(brightness, 1, 100) };
+            body["on"] = new JsonObject { ["on"] = false };
+        }
+        else if (command.Brightness is { } brightness)
+        {
+            body["dimming"] = new JsonObject { ["brightness"] = RoomCommand.NormalizeBrightness(brightness) };
             if (!roomOn)
             {
                 body["on"] = new JsonObject { ["on"] = true };
             }
         }
-        else if (command.On is { } on)
+        else if (command.On is true)
         {
-            body["on"] = new JsonObject { ["on"] = on };
+            body["on"] = new JsonObject { ["on"] = true };
         }
 
         return body.Count > 0 ? body : null;
@@ -172,20 +212,28 @@ internal sealed class HueResources
             null);
     }
 
-    /// <summary>Updates carry only what changed, nested one or two levels deep (e.g. <c>{"on":{"on":true}}</c>).</summary>
-    private static void Merge(JsonObject into, JsonObject change)
+    /// <summary>
+    /// Updates carry only what changed, nested one or two levels deep (e.g. <c>{"on":{"on":true}}</c>), though the
+    /// bridge often repeats values it already sent.
+    /// </summary>
+    /// <returns>Whether any value actually differed.</returns>
+    private static bool Merge(JsonObject into, JsonObject change)
     {
+        var changed = false;
         foreach (var (key, value) in change)
         {
             if (value is JsonObject changedChild && into[key] is JsonObject existingChild)
             {
-                Merge(existingChild, changedChild);
+                changed |= Merge(existingChild, changedChild);
             }
-            else
+            else if (!JsonNode.DeepEquals(into[key], value))
             {
                 into[key] = value?.DeepClone();
+                changed = true;
             }
         }
+
+        return changed;
     }
 
     private static string? Text(JsonNode? node, params string[] path)

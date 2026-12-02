@@ -58,15 +58,15 @@ public class HueCaptureTests
         HueResources.ParseEventLine(": hi").ShouldBeNull();
 
         // Front Room dimmed to 80%: only the lamp that was on changes.
-        resources.Apply(messages[0]).ShouldBeTrue();
-        resources.Apply(messages[1]).ShouldBeTrue();
+        resources.Apply(messages[0]).ShouldBe(HueChange.Changed);
+        resources.Apply(messages[1]).ShouldBe(HueChange.Changed);
         var front = RoomNamed(resources, "Front Room");
         front.Brightness.ShouldBe(80);
         front.Lights.Select(l => (l.On, l.Brightness)).ShouldBe([(true, 80), (false, 100)]);
 
         foreach (var message in messages.Skip(2))
         {
-            resources.Apply(message).ShouldBeTrue();
+            resources.Apply(message).ShouldNotBe(HueChange.Reload);
         }
 
         // Back to 100%, then the bedroom scene came on and the bedroom went off again.
@@ -112,12 +112,32 @@ public class HueCaptureTests
         HueResources.GroupedLightCommand(new RoomCommand(null, null, null), roomOn: true).ShouldBeNull();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Switching_a_room_off_sends_only_off(bool roomOn)
+    {
+        HueResources.GroupedLightCommand(new RoomCommand(On: false, Brightness: 50), roomOn)!.ToJsonString()
+            .ShouldBe("""{"on":{"on":false}}""");
+        HueResources.GroupedLightCommand(new RoomCommand(On: false, Brightness: 50, SceneId: "s"), roomOn)!.ToJsonString()
+            .ShouldBe("""{"on":{"on":false}}""");
+    }
+
     [Fact]
     public void A_scene_can_be_recalled_at_a_brightness()
     {
-        HueResources.SceneRecallCommand(new RoomCommand(SceneId: "s")).ToJsonString()
+        HueResources.SceneRecallCommand(new RoomCommand(SceneId: "s"))!.ToJsonString()
             .ShouldBe("""{"recall":{"action":"active"}}""");
-        HueResources.SceneRecallCommand(new RoomCommand(Brightness: 60, SceneId: "s")).ToJsonString()
+        HueResources.SceneRecallCommand(new RoomCommand(Brightness: 60, SceneId: "s"))!.ToJsonString()
             .ShouldBe("""{"recall":{"action":"active","dimming":{"brightness":60}}}""");
+        HueResources.SceneRecallCommand(new RoomCommand(On: true, Brightness: 250, SceneId: "s"))!.ToJsonString()
+            .ShouldBe("""{"recall":{"action":"active","dimming":{"brightness":100}}}""");
+    }
+
+    [Fact]
+    public void A_command_that_switches_the_room_off_recalls_no_scene()
+    {
+        HueResources.SceneRecallCommand(new RoomCommand(On: false, SceneId: "s")).ShouldBeNull();
+        HueResources.SceneRecallCommand(new RoomCommand(On: false, Brightness: 50, SceneId: "s")).ShouldBeNull();
     }
 }
