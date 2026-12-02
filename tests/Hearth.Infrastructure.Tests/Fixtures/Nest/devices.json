@@ -1,0 +1,35 @@
+{
+  "devices": [
+    {
+      "name": "enterprises/00000000-0000-4000-8000-000000000000/devices/thermostat-1",
+      "type": "sdm.devices.types.THERMOSTAT",
+      "assignee": "enterprises/00000000-0000-4000-8000-000000000000/structures/structure-1/rooms/room-1",
+      "traits": {
+        "sdm.devices.traits.Info": { "customName": "" },
+        "sdm.devices.traits.Humidity": { "ambientHumidityPercent": 41 },
+        "sdm.devices.traits.Connectivity": { "status": "ONLINE" },
+        "sdm.devices.traits.Fan": {},
+        "sdm.devices.traits.ThermostatMode": { "mode": "HEAT", "availableModes": ["HEAT", "COOL", "HEATCOOL", "OFF"] },
+        "sdm.devices.traits.ThermostatEco": { "availableModes": ["OFF", "MANUAL_ECO"], "mode": "OFF", "heatCelsius": 15.55, "coolCelsius": 26.66 },
+        "sdm.devices.traits.ThermostatHvac": { "status": "HEATING" },
+        "sdm.devices.traits.Settings": { "temperatureScale": "FAHRENHEIT" },
+        "sdm.devices.traits.ThermostatTemperatureSetpoint": { "heatCelsius": 21.11 },
+        "sdm.devices.traits.Temperature": { "ambientTemperatureCelsius": 20.28 }
+      },
+      "parentRelations": [
+        {
+          "parent": "enterprises/00000000-0000-4000-8000-000000000000/structures/structure-1/rooms/room-1",
+          "displayName": "Hallway"
+        }
+      ]
+    },
+    {
+      "name": "enterprises/00000000-0000-4000-8000-000000000000/devices/doorbell-1",
+      "type": "sdm.devices.types.DOORBELL",
+      "traits": {
+        "sdm.devices.traits.Info": { "customName": "" }
+      },
+      "parentRelations": []
+    }
+  ]
+}

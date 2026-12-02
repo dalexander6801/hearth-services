@@ -1,5 +1,6 @@
 using Hearth.Application;
 using Hearth.Infrastructure.Hue;
+using Hearth.Infrastructure.Nest;
 using Hearth.Infrastructure.Simulated;
 using Hearth.Infrastructure.Spotify;
 using Hearth.Infrastructure.Traffic;
@@ -24,6 +25,7 @@ public static class ServiceCollectionExtensions
         services.Configure<HueOptions>(configuration.GetSection(HueOptions.Section));
         services.Configure<TomTomOptions>(configuration.GetSection(TomTomOptions.Section));
         services.Configure<SpotifyOptions>(configuration.GetSection(SpotifyOptions.Section));
+        services.Configure<NestOptions>(configuration.GetSection(NestOptions.Section));
 
         var hue = configuration.GetSection(HueOptions.Section).Get<HueOptions>() ?? new HueOptions();
         if (hue.IsConfigured)
@@ -55,7 +57,18 @@ public static class ServiceCollectionExtensions
         {
             services.AddProvider<IMediaProvider, SimulatedMedia>();
         }
-        services.AddProvider<IClimateProvider, SimulatedClimate>();
+        var nest = configuration.GetSection(NestOptions.Section).Get<NestOptions>() ?? new NestOptions();
+        if (nest.IsConfigured)
+        {
+            services.AddHttpClient(NestClimate.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
+            services.AddSingleton<NestTokens>();
+            services.AddProvider<IClimateProvider, NestClimate>();
+        }
+        else
+        {
+            services.AddProvider<IClimateProvider, SimulatedClimate>();
+        }
+
         services.AddHostedService<SimulatedHousehold>();
 
         services.AddHttpClient(OpenMeteoWeather.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
