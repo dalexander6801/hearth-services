@@ -1,0 +1,20 @@
+version: 2
+updates:
+  # The commit-pinned actions in .github/workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+
+  # NuGet packages (central versions in Directory.Packages.props).
+  - package-ecosystem: nuget
+    directory: /
+    schedule:
+      interval: weekly
+
+  # The base images in Dockerfile. deploy.ps1 also builds with --pull, so patched images under the
+  # same tag reach the Pi without a pull request.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
