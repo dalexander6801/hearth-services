@@ -143,6 +143,40 @@ public class RegistrationTests
     }
 
     [Fact]
+    public void With_a_key_and_origin_but_unplaced_destinations_the_commute_stays_simulated()
+    {
+        // appsettings.json names the destinations; until their coordinates are set, there is nowhere to route to.
+        var hosted = HostedServiceTypes(new()
+        {
+            ["TomTom:ApiKey"] = "key",
+            ["TomTom:Origin:Latitude"] = "1",
+            ["TomTom:Origin:Longitude"] = "1",
+            ["TomTom:Destinations:0:Id"] = "downtown",
+            ["TomTom:Destinations:0:Name"] = "Downtown",
+        });
+
+        hosted.ShouldContain(typeof(SimulatedCommute));
+        hosted.ShouldNotContain(typeof(TomTomCommute));
+    }
+
+    [Fact]
+    public void With_a_key_origin_and_placed_destinations_the_commute_is_tomtom()
+    {
+        var hosted = HostedServiceTypes(new()
+        {
+            ["TomTom:ApiKey"] = "key",
+            ["TomTom:Origin:Latitude"] = "1",
+            ["TomTom:Origin:Longitude"] = "1",
+            ["TomTom:Destinations:0:Id"] = "downtown",
+            ["TomTom:Destinations:0:Latitude"] = "2",
+            ["TomTom:Destinations:0:Longitude"] = "2",
+        });
+
+        hosted.ShouldContain(typeof(TomTomCommute));
+        hosted.ShouldNotContain(typeof(SimulatedCommute));
+    }
+
+    [Fact]
     public void Without_settings_the_commute_is_simulated()
     {
         var hosted = HostedServiceTypes([]);
