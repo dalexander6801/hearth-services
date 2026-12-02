@@ -13,7 +13,8 @@ public sealed record DeviceRequest(string DeviceId);
 
 public sealed record TargetRequest(double TargetF);
 
-public sealed record TimerRequest(string? Label, int DurationSec);
+/// <param name="Label">Optional; a timer without one is called "Timer".</param>
+public sealed record TimerRequest(int DurationSec, string? Label = null);
 
 public static class Endpoints
 {
@@ -74,8 +75,9 @@ public static class Endpoints
 
         api.MapDelete("/timers/{id}", (string id, TimerService timers) => Found(timers.Remove(id)));
 
-        api.MapPost("/routines/{id}/run", async (string id, RoutineEngine routines, CancellationToken ct) =>
-            Found(await routines.RunAsync(id, ct)));
+        // Not the request's token: closing the panel halfway through "Goodnight" should not leave half the house on.
+        api.MapPost("/routines/{id}/run", async (string id, RoutineEngine routines, IHostApplicationLifetime lifetime) =>
+            Found(await routines.RunAsync(id, lifetime.ApplicationStopping)));
 
         // The Traffic screen's map. Tiles come through here so the TomTom key stays on the server.
         api.MapGet("/map", (TomTomTiles tiles, IOptions<HomeOptions> home) =>
@@ -95,7 +97,7 @@ public static class Endpoints
 
             context.Response.Headers.CacheControl = $"public, max-age={(int)tile.MaxAge.TotalSeconds}";
             return Results.File(tile.Png, "image/png");
-        });
+        }).RequireRateLimiting(TileRationing.Policy);
 
         app.MapGet("/healthz", () => Results.Ok());
     }

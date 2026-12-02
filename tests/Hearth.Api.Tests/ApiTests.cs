@@ -1,9 +1,16 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Hearth.Application;
+using Hearth.Domain;
+using Hearth.Infrastructure.Traffic;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Hearth.Api.Tests;
 
@@ -16,7 +23,23 @@ public sealed class HearthApp : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("Weather:Provider", "simulated");
         builder.UseSetting("Commute:AlwaysActive", "true");
+
+        // A PC with real settings in its environment (Hue__AppKey and so on) would otherwise start
+        // the real adapters here. These win over environment variables.
+        foreach (var key in RealAdapterKeys)
+        {
+            builder.UseSetting(key, "");
+        }
     }
+
+    /// <summary>The settings that switch an integration from simulated to real.</summary>
+    public static IReadOnlyList<string> RealAdapterKeys { get; } =
+    [
+        "Hue:BridgeAddress", "Hue:AppKey",
+        "Spotify:ClientId", "Spotify:RefreshToken",
+        "Nest:ProjectId", "Nest:ClientId", "Nest:ClientSecret", "Nest:RefreshToken",
+        "TomTom:ApiKey",
+    ];
 }
 
 // These pin the wire contract that hearth-ui/src/api/types.ts describes.
@@ -69,6 +92,89 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         bedroom.GetProperty("brightness").GetInt32().ShouldBe(40);
         state.GetProperty("media").GetProperty("volume").GetInt32().ShouldBe(20);
         state.GetProperty("climate").GetProperty("targetF").GetDouble().ShouldBe(71);
+    }
+
+    [Fact]
+    public async Task A_command_missing_its_value_is_refused_and_changes_nothing()
+    {
+        var client = app.CreateClient();
+        var before = await StateAsync(client);
+
+        foreach (var path in new[] { "/api/climate", "/api/lights/all", "/api/plugs/desk-fan", "/api/media/volume", "/api/media/device", "/api/timers" })
+        {
+            (await client.PostAsJsonAsync(path, new { }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest, path);
+        }
+
+        var after = await StateAsync(client);
+        after.GetProperty("climate").GetProperty("targetF").GetDouble().ShouldBe(before.GetProperty("climate").GetProperty("targetF").GetDouble());
+        after.GetProperty("media").GetProperty("volume").GetInt32().ShouldBe(before.GetProperty("media").GetProperty("volume").GetInt32());
+        after.GetProperty("lights").GetProperty("rooms").EnumerateArray().Select(r => r.GetProperty("on").GetBoolean())
+            .ShouldBe(before.GetProperty("lights").GetProperty("rooms").EnumerateArray().Select(r => r.GetProperty("on").GetBoolean()));
+
+        // A room command is any subset, so an empty one is valid (and does nothing); a timer's label is optional.
+        (await client.PostAsJsonAsync("/api/lights/rooms/bedroom", new { }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsJsonAsync("/api/timers", new { durationSec = 60 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public void The_tests_run_on_simulated_integrations()
+    {
+        var configuration = app.Services.GetRequiredService<IConfiguration>();
+        HearthApp.RealAdapterKeys.ShouldAllBe(key => string.IsNullOrEmpty(configuration[key]));
+
+        app.Services.GetRequiredService<ILightingProvider>().GetType().Name.ShouldStartWith("Simulated");
+        app.Services.GetRequiredService<IMediaProvider>().GetType().Name.ShouldStartWith("Simulated");
+        app.Services.GetRequiredService<IClimateProvider>().GetType().Name.ShouldStartWith("Simulated");
+        app.Services.GetRequiredService<TomTomTiles>().IsAvailable.ShouldBeFalse();
+        app.Services.GetServices<IHostedService>().ShouldNotContain(s => s.GetType().Name == "TomTomCommute");
+    }
+
+    [Fact]
+    public async Task A_routine_finishes_when_the_panel_that_started_it_goes_away()
+    {
+        var lighting = new GatedLighting();
+        await using var factory = app.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<ILightingProvider>(lighting)));
+        var client = factory.CreateClient();
+        using var panel = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+
+        // "All off" turns the lights off; the lights take their time, and the panel is closed meanwhile.
+        var request = client.PostAsync("/api/routines/all-off/run", null, panel.Token);
+        await lighting.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct);
+        await panel.CancelAsync();
+        // Long enough for the abort to reach a routine that listens to the request.
+        await Task.WhenAny(lighting.Finished.Task, Task.Delay(TimeSpan.FromMilliseconds(500), Ct));
+        lighting.Release.SetResult();
+
+        (await lighting.Finished.Task.WaitAsync(TimeSpan.FromSeconds(5), Ct)).ShouldBeTrue("the lights command was cancelled");
+        await Should.ThrowAsync<OperationCanceledException>(request);
+    }
+
+    /// <summary>Lighting whose first command waits to be released, and which says whether it finished or was cancelled.</summary>
+    private sealed class GatedLighting : ILightingProvider
+    {
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource<bool> Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task<bool> SetRoomAsync(string roomId, RoomCommand command, CancellationToken cancellationToken) => Task.FromResult(true);
+
+        public async Task SetAllAsync(bool on, CancellationToken cancellationToken)
+        {
+            Entered.TrySetResult();
+            try
+            {
+                await Release.Task.WaitAsync(cancellationToken);
+                Finished.TrySetResult(true);
+            }
+            catch (OperationCanceledException)
+            {
+                Finished.TrySetResult(false);
+                throw;
+            }
+        }
     }
 
     [Fact]
