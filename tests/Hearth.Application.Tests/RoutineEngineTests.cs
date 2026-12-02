@@ -24,12 +24,50 @@ public class RoutineEngineTests
     [Fact]
     public async Task A_failing_integration_does_not_stop_the_rest_of_the_routine()
     {
-        _home.FailLights = true;
+        _home.LightsFailure = () => new HttpRequestException("bridge unreachable");
 
         var ran = await Engine().RunAsync("goodnight", TestContext.Current.CancellationToken);
 
         ran.ShouldBeTrue();
         _home.Calls.ShouldBe(["plugs all off", "media Pause"]);
+    }
+
+    [Fact]
+    public async Task A_step_that_times_out_does_not_stop_the_rest_of_the_routine()
+    {
+        // How HttpClient's timeout and a command deadline (CancelAfter) surface: the caller is still running.
+        _home.LightsFailure = () => new TaskCanceledException("The request was canceled due to the configured timeout.");
+
+        var ran = await Engine().RunAsync("goodnight", TestContext.Current.CancellationToken);
+
+        ran.ShouldBeTrue();
+        _home.Calls.ShouldBe(["plugs all off", "media Pause"]);
+    }
+
+    [Fact]
+    public async Task Any_other_failure_of_a_step_does_not_stop_the_rest_of_the_routine()
+    {
+        _home.LightsFailure = () => new SignInExpiredException();
+
+        var ran = await Engine().RunAsync("goodnight", TestContext.Current.CancellationToken);
+
+        ran.ShouldBeTrue();
+        _home.Calls.ShouldBe(["plugs all off", "media Pause"]);
+    }
+
+    [Fact]
+    public async Task A_cancelled_caller_stops_the_routine()
+    {
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        _home.LightsFailure = () =>
+        {
+            caller.Cancel();
+            return new OperationCanceledException(caller.Token);
+        };
+
+        await Should.ThrowAsync<OperationCanceledException>(() => Engine().RunAsync("goodnight", caller.Token));
+
+        _home.Calls.ShouldBeEmpty();
     }
 
     [Fact]
@@ -90,7 +128,7 @@ public class RoutineEngineTests
     {
         public List<string> Calls { get; } = [];
 
-        public bool FailLights { get; set; }
+        public Func<Exception>? LightsFailure { get; set; }
 
         public Task<bool> SetRoomAsync(string roomId, RoomCommand command, CancellationToken cancellationToken)
         {
@@ -100,9 +138,9 @@ public class RoutineEngineTests
 
         Task ILightingProvider.SetAllAsync(bool on, CancellationToken cancellationToken)
         {
-            if (FailLights)
+            if (LightsFailure is { } failure)
             {
-                throw new HttpRequestException("bridge unreachable");
+                throw failure();
             }
 
             Calls.Add($"lights all {(on ? "on" : "off")}");
@@ -132,5 +170,10 @@ public class RoutineEngineTests
             Calls.Add($"climate {targetF}");
             return Task.CompletedTask;
         }
+    }
+
+    /// <summary>Stands in for an integration's own exception, such as a refused sign-in.</summary>
+    private sealed class SignInExpiredException : Exception
+    {
     }
 }

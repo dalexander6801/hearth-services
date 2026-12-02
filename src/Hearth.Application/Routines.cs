@@ -105,8 +105,9 @@ public sealed partial class RoutineEngine(
         });
 
     /// <summary>
-    /// Runs every action in order. One integration being down does not stop the rest: "Goodnight"
-    /// should still turn the lights off when the music service is unreachable.
+    /// Runs every action in order. One integration being down, slow or signed out does not stop the
+    /// rest: "Goodnight" should still turn the lights off when the music service is unreachable.
+    /// Only the caller's own cancellation stops the routine.
     /// </summary>
     /// <returns>False when there is no routine with that id.</returns>
     public async Task<bool> RunAsync(string id, CancellationToken cancellationToken)
@@ -123,7 +124,7 @@ public sealed partial class RoutineEngine(
             {
                 await RunAsync(action, cancellationToken);
             }
-            catch (Exception ex) when (ex is HttpRequestException or TimeoutException or InvalidOperationException)
+            catch (Exception ex) when (ex.IsRecoverable(cancellationToken))
             {
                 LogActionFailed(logger, ex, routine.Id, action.Kind);
             }
