@@ -4,10 +4,9 @@ using Hearth.Infrastructure.Nest;
 
 namespace Hearth.Infrastructure.Tests;
 
-// Fixtures/Nest/devices.json follows the shapes in Google's SDM documentation (the thermostat API and
-// trait pages, read 2026-12-01), with placeholder ids. It has not been captured from a real account
-// yet: replace it with a real GET enterprises/{project}/devices response, made generic, once the
-// Nest is connected.
+// Fixtures/Nest/devices.json is a real GET enterprises/{project}/devices from 2026-12-01, with the
+// project, device, structure and room ids and the names made generic. The thermostat was in HEATCOOL
+// (heat 64°F, cool 68°F), idle, with the room at 65.6°F.
 public class NestTests
 {
     private static readonly ClimateState Previous = new(66, 68, ClimateMode.Heat, ClimateAction.Idle);
@@ -30,24 +29,43 @@ public class NestTests
         [.. commands.Select(c => c.ToJsonString())];
 
     [Fact]
-    public void The_device_list_yields_its_thermostats_and_skips_other_devices()
+    public void The_device_list_yields_its_thermostat()
     {
         var thermostats = NestMapper.ToThermostats(Fixture("devices.json"));
 
         thermostats.ShouldBe(
         [
             new NestThermostat(
-                "enterprises/00000000-0000-4000-8000-000000000000/devices/thermostat-1",
-                true, 20.28, "HEAT", false, 15.55, 26.66, "HEATING", 21.11, null),
+                "enterprises/00000000-0000-4000-8000-000000000000/devices/device-1",
+                true, 18.642738, "HEATCOOL", false, 17.777779, 24.444445, "OFF", 17.777786, 20),
         ]);
     }
 
     [Fact]
-    public void A_heating_thermostat_maps_to_the_climate_slice_in_fahrenheit()
+    public void A_real_heat_cool_thermostat_shows_the_side_nearer_the_room_in_fahrenheit()
     {
         var thermostat = NestMapper.ToThermostats(Fixture("devices.json"))[0];
 
-        NestMapper.ToClimate(thermostat, Previous).ShouldBe(new ClimateState(68.5, 70, ClimateMode.Heat, ClimateAction.Heating));
+        NestMapper.ToClimate(thermostat, Previous).ShouldBe(new ClimateState(65.6, 64, ClimateMode.Heat, ClimateAction.Idle));
+    }
+
+    [Fact]
+    public void Raising_the_real_thermostat_moves_its_heat_side_and_keeps_cool_where_it_is()
+    {
+        var thermostat = NestMapper.ToThermostats(Fixture("devices.json"))[0];
+
+        Json(NestMapper.SetpointCommands(thermostat, 65)).ShouldBe(
+            ["""{"command":"sdm.devices.commands.ThermostatTemperatureSetpoint.SetRange","params":{"heatCelsius":18.33,"coolCelsius":20}}"""]);
+    }
+
+    [Fact]
+    public void Devices_that_are_not_thermostats_are_skipped()
+    {
+        var json = JsonDocument.Parse("""
+            { "devices": [ { "name": "enterprises/p/devices/d", "type": "sdm.devices.types.DOORBELL", "traits": {} } ] }
+            """).RootElement;
+
+        NestMapper.ToThermostats(json).ShouldBeEmpty();
     }
 
     [Fact]

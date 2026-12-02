@@ -20,7 +20,9 @@ namespace Hearth.Infrastructure.Nest;
 /// presses stop and no sooner than 12 seconds after the previous command. Until Nest reports it
 /// back, the panel keeps showing the target that was asked for.
 ///
-/// Written against Google's SDM documentation on 2026-12-01; not yet run against a real thermostat.
+/// Checked against a real thermostat in HEATCOOL on 2026-12-01: reading it, and moving its heat
+/// setpoint from 64°F to 65°F and back (SetRange, accepted; the Nest started and stopped heating).
+/// Eco, HEAT-only and COOL-only have not been tried on a real thermostat.
 /// </summary>
 public sealed partial class NestClimate(
     StateStore store,
