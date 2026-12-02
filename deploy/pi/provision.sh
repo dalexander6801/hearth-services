@@ -10,7 +10,7 @@ set -euo pipefail
 
 echo "== Packages"
 sudo apt-get update
-sudo apt-get install -y cage chromium seatd ddcutil ca-certificates curl unattended-upgrades
+sudo apt-get install -y cage chromium seatd ddcutil ca-certificates curl unattended-upgrades fonts-noto-color-emoji
 
 if ! command -v docker >/dev/null; then
   echo "== Docker"
