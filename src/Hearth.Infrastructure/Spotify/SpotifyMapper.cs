@@ -108,20 +108,8 @@ internal static class SpotifyMapper
         var settled = next with { Devices = devices, Disallowed = disallowed };
 
         var sameOtherwise = settled with { ProgressMs = previous.ProgressMs, ProgressAt = previous.ProgressAt } == previous;
-        var drift = Math.Abs(Position(previous, now) - Position(next, now));
+        var drift = Math.Abs((long)previous.PositionAt(now) - next.PositionAt(now));
         return sameOtherwise && drift <= tolerance.TotalMilliseconds ? previous : settled;
-    }
-
-    /// <summary>Where playback is at <paramref name="now"/>, given the last sampled position.</summary>
-    public static long Position(MediaState media, DateTimeOffset now)
-    {
-        ArgumentNullException.ThrowIfNull(media);
-        if (!media.IsPlaying || media.Track is null)
-        {
-            return media.ProgressMs;
-        }
-
-        return Math.Clamp(media.ProgressMs + (long)(now - media.ProgressAt).TotalMilliseconds, 0, media.Track.DurationMs);
     }
 
     private static List<MediaAction> DisallowedActions(JsonElement root)

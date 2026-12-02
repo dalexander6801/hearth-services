@@ -122,40 +122,108 @@ public sealed partial class SpotifyTokens(
     /// The refresh token to use: the one Spotify last issued, from the token file, unless the configured
     /// token has changed since that file was written.
     /// </summary>
-    internal static string ChooseRefreshToken(string configured, string? tokenFileJson)
-    {
-        if (tokenFileJson is null)
-        {
-            return configured;
-        }
-
-        try
-        {
-            var saved = JsonSerializer.Deserialize<SavedToken>(tokenFileJson);
-            return saved is { RefreshToken.Length: > 0 } && saved.ConfiguredHash == Hash(configured) ? saved.RefreshToken : configured;
-        }
-        catch (JsonException)
-        {
-            return configured;
-        }
-    }
+    internal static string ChooseRefreshToken(string configured, string? tokenFileJson) =>
+        ChooseRefreshToken(configured, tokenFileJson is null ? null : ParseSavedToken(tokenFileJson));
 
     internal static string SavedTokenJson(string configured, string refreshToken) =>
         JsonSerializer.Serialize(new SavedToken(Hash(configured), refreshToken));
 
+    /// <summary>
+    /// Writes <paramref name="json"/> to a temporary file beside <paramref name="path"/> and moves it into
+    /// place, so a crash or power cut leaves either the old file or the new one, never half of one.
+    /// Readable by the owner only, where the platform has such permissions.
+    /// </summary>
+    internal static void WriteTokenFile(string path, string json)
+    {
+        var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        Directory.CreateDirectory(folder);
+        var temporary = Path.Combine(folder, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
+        var file = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
+        if (!OperatingSystem.IsWindows())
+        {
+            file.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        }
+
+        try
+        {
+            using (var stream = new FileStream(temporary, file))
+            {
+                stream.Write(Encoding.UTF8.GetBytes(json));
+                stream.Flush(flushToDisk: true);
+            }
+
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
+    private static string ChooseRefreshToken(string configured, SavedToken? saved) =>
+        saved is { RefreshToken.Length: > 0 } && saved.ConfiguredHash == Hash(configured) ? saved.RefreshToken : configured;
+
+    /// <summary>The token file's contents, or null when they aren't a saved token.</summary>
+    private static SavedToken? ParseSavedToken(string json)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<SavedToken>(json) is { ConfiguredHash: not null, RefreshToken: not null } saved ? saved : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+
+    /// <summary>
+    /// The refresh token to send. A token file that can't be read or parsed counts as no file, so the
+    /// configured token is tried; an unreadable one is read again at the next refresh.
+    /// </summary>
+    private async Task<string> RefreshTokenAsync(string configured, string path, CancellationToken cancellationToken)
+    {
+        if (_refreshToken is { } known)
+        {
+            return known;
+        }
+
+        string json;
+        try
+        {
+            json = await File.ReadAllTextAsync(path, cancellationToken);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return _refreshToken = configured;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            LogTokenFileUnreadable(logger, ex.GetType().Name);
+            return configured;
+        }
+
+        if (ParseSavedToken(json) is not { } saved)
+        {
+            LogTokenFileCorrupt(logger);
+            return _refreshToken = configured;
+        }
+
+        return _refreshToken = ChooseRefreshToken(configured, saved);
+    }
 
     private async Task RefreshAsync(CancellationToken cancellationToken)
     {
         var settings = options.Value;
         var configured = settings.RefreshToken!;
-        _refreshToken ??= ChooseRefreshToken(configured, File.Exists(settings.TokenFilePath) ? await File.ReadAllTextAsync(settings.TokenFilePath, cancellationToken) : null);
+        var refreshToken = await RefreshTokenAsync(configured, settings.TokenFilePath, cancellationToken);
 
         using var client = httpClients.CreateClient(SpotifyMedia.HttpClientName);
         using var body = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "refresh_token",
-            ["refresh_token"] = _refreshToken,
+            ["refresh_token"] = refreshToken,
             ["client_id"] = settings.ClientId!,
         });
         using var response = await client.PostAsync(TokenUri, body, cancellationToken);
@@ -172,28 +240,35 @@ public sealed partial class SpotifyTokens(
         // Refresh a minute early, so a request never goes out with a token about to lapse.
         _expiresAt = time.GetUtcNow().AddSeconds(Math.Max(60, tokens.ExpiresIn) - 60);
 
-        if (tokens.RefreshToken is { Length: > 0 } rotated && rotated != _refreshToken)
+        if (tokens.RefreshToken is { Length: > 0 } rotated && rotated != refreshToken)
         {
             _refreshToken = rotated;
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(settings.TokenFilePath)!);
-                await File.WriteAllTextAsync(settings.TokenFilePath, SavedTokenJson(configured, rotated), cancellationToken);
+                // Not cancellable: the token just sent is no longer valid, so this one must not be lost to a shutdown.
+                WriteTokenFile(settings.TokenFilePath, SavedTokenJson(configured, rotated));
                 LogRotated(logger);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Still usable until the process restarts; after that the configured token may be refused.
-                LogTokenFileFailed(logger, ex);
+                LogTokenFileFailed(logger, ex.GetType().Name);
             }
         }
     }
 
+    // The token file's path holds the user's account name, so failures log only their type.
     [LoggerMessage(Level = LogLevel.Information, Message = "Spotify issued a new refresh token; saved it to the token file")]
     private static partial void LogRotated(ILogger logger);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save Spotify's new refresh token; sign in again if Spotify stops working after a restart")]
-    private static partial void LogTokenFileFailed(ILogger logger, Exception exception);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save Spotify's new refresh token ({Failure}); sign in again if Spotify stops working after a restart")]
+    private static partial void LogTokenFileFailed(ILogger logger, string failure);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read the Spotify token file ({Failure}); using the configured refresh token for now")]
+    private static partial void LogTokenFileUnreadable(ILogger logger, string failure);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "The Spotify token file is not a saved token; using the configured refresh token")]
+    private static partial void LogTokenFileCorrupt(ILogger logger);
 
     private sealed record SavedToken(string ConfiguredHash, string RefreshToken);
 
