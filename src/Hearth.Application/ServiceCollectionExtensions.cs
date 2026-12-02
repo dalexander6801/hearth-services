@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 
 namespace Hearth.Application;
 
@@ -12,7 +13,8 @@ public static class ServiceCollectionExtensions
 
         services.Configure<HomeOptions>(configuration.GetSection(HomeOptions.Section));
         services.Configure<CommuteOptions>(configuration.GetSection(CommuteOptions.Section));
-        services.Configure<RoutineOptions>(configuration.GetSection(RoutineOptions.Section));
+        services.AddOptions<RoutineOptions>().Bind(configuration.GetSection(RoutineOptions.Section)).ValidateOnStart();
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RoutineOptions>, RoutineOptionsValidator>());
 
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<StateStore>();
