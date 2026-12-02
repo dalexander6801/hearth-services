@@ -15,10 +15,9 @@ namespace Hearth.Infrastructure.Nest;
 /// A Nest thermostat through Google's Smart Device Management API. The thermostat is read once a
 /// minute (SDM allows 5 device lists a minute) and again a few seconds after each change.
 ///
-/// SDM allows a thermostat only 5 commands a minute, and a hand on the + button can easily beat
-/// that. So a new target shows on the panel at once, and only the latest one is sent, once the
-/// presses stop and no sooner than 12 seconds after the previous command. Until Nest reports it
-/// back, the panel keeps showing the target that was asked for.
+/// A new target shows on the panel at once; <see cref="SetpointQueue"/> decides when it is sent,
+/// and keeps it on the panel until Nest reports it back. While Google fails, a press is tried
+/// again no sooner than the next read.
 ///
 /// Checked against a real thermostat in HEATCOOL on 2026-12-01: reading it, and moving its heat
 /// setpoint from 64°F to 65°F and back (SetRange, accepted; the Nest started and stopped heating).
@@ -34,60 +33,31 @@ public sealed partial class NestClimate(
     ILogger<NestClimate> logger) : BackgroundService, IClimateProvider
 {
     public const string HttpClientName = "nest";
-    private const string Id = "nest";
-    private const string Name = "Nest thermostat";
     private static readonly Uri Api = new("https://smartdevicemanagement.googleapis.com/v1/");
     private static readonly TimeSpan PollEvery = TimeSpan.FromMinutes(1);
-    private static readonly TimeSpan SettleAfterPress = TimeSpan.FromSeconds(1.5);
-    private static readonly TimeSpan BetweenCommands = TimeSpan.FromSeconds(12);
     private static readonly TimeSpan ReadAfterCommand = TimeSpan.FromSeconds(4);
-    private static readonly TimeSpan HoldAskedTarget = TimeSpan.FromSeconds(45);
     private static readonly TimeSpan AfterRateLimit = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan AfterSignInExpired = TimeSpan.FromMinutes(5);
 
-    private readonly Lock _gate = new();
+    private readonly SetpointQueue _setpoints = new();
     private readonly SemaphoreSlim _poke = new(0, 1);
     private NestThermostat? _thermostat;
-
-    // The target waiting to be sent, and when it was last changed.
-    private double? _pending;
-    private DateTimeOffset _pendingAt;
-
-    // A target that was sent, held on the panel until Nest reports it (or HoldAskedTarget passes).
-    private double? _asked;
-    private DateTimeOffset _askedUntil;
-
-    private DateTimeOffset _nextCommandAt;
     private DateTimeOffset _nextReadAt;
 
     public Task SetTargetAsync(double targetF, CancellationToken cancellationToken)
     {
-        var target = Math.Clamp(Math.Round(targetF), NestMapper.MinTargetF, NestMapper.MaxTargetF);
-        lock (_gate)
-        {
-            _pending = target;
-            _pendingAt = time.GetUtcNow();
-        }
+        var target = ClimateState.NormalizeTarget(targetF);
+        _setpoints.Ask(target, time.GetUtcNow());
 
         // Shown at once, as the panel itself predicts it; the next read brings the thermostat's own view.
-        store.Update(state =>
-        {
-            var climate = state.Climate;
-            var action = climate.Mode switch
-            {
-                ClimateMode.Heat when target > climate.CurrentF => ClimateAction.Heating,
-                ClimateMode.Cool when target < climate.CurrentF => ClimateAction.Cooling,
-                _ => ClimateAction.Idle,
-            };
-            return state with { Climate = climate with { TargetF = target, Action = action } };
-        });
+        store.Update(state => state with { Climate = state.Climate.WithTarget(target) });
         Poke();
         return Task.CompletedTask;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        integrations.Report(Id, Name, IntegrationStatus.Offline, "Connecting to Google");
+        integrations.Report(Integrations.Nest, IntegrationStatus.Offline, "Connecting to Google");
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -101,32 +71,35 @@ public sealed partial class NestClimate(
             catch (NestSignInExpiredException ex)
             {
                 LogSignInExpired(logger, ex.Message);
-                integrations.Report(Id, Name, IntegrationStatus.Offline, "Nest sign-in expired. Run deploy/nest-auth.ps1 on the PC.");
+                integrations.Report(Integrations.Nest, IntegrationStatus.Offline, "Nest sign-in expired. Run deploy/nest-auth.ps1 on the PC.");
                 _nextReadAt = time.GetUtcNow() + AfterSignInExpired;
+                _setpoints.Failed(_nextReadAt);
             }
             catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 LogRateLimited(logger);
                 _nextReadAt = time.GetUtcNow() + AfterRateLimit;
-                _nextCommandAt = _nextReadAt;
+                _setpoints.Failed(_nextReadAt);
+                _setpoints.PauseUntil(_nextReadAt);
             }
-            catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException
-                || (ex is OperationCanceledException && !stoppingToken.IsCancellationRequested))
+            catch (Exception ex) when (ex.IsRecoverable(stoppingToken))
             {
                 LogReadFailed(logger, ex.GetType().Name);
-                integrations.Report(Id, Name, IntegrationStatus.Degraded, "Google unreachable");
+                integrations.Report(Integrations.Nest, IntegrationStatus.Degraded, "Google unreachable");
                 _nextReadAt = time.GetUtcNow() + PollEvery;
+                _setpoints.Failed(_nextReadAt);
             }
 
-            try
-            {
-                await _poke.WaitAsync(NextWait(), stoppingToken);
-            }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
+            await WaitAsync(stoppingToken);
         }
+    }
+
+    /// <summary>Until <see cref="NextWait"/> passes on <c>time</c>, or a new target pokes the loop awake.</summary>
+    private async Task WaitAsync(CancellationToken stoppingToken)
+    {
+        using var wake = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+        await Task.WhenAny(_poke.WaitAsync(wake.Token), Task.Delay(NextWait(), time, wake.Token));
+        await wake.CancelAsync();
     }
 
     public override void Dispose()
@@ -138,33 +111,21 @@ public sealed partial class NestClimate(
     /// <summary>Until the next read, or until the pending target may be sent, whichever comes first.</summary>
     private TimeSpan NextWait()
     {
-        var now = time.GetUtcNow();
         var wakeAt = _nextReadAt;
-        lock (_gate)
+        if (_setpoints.DueAt is { } sendAt && sendAt < wakeAt)
         {
-            if (_pending is not null)
-            {
-                var sendAt = _pendingAt + SettleAfterPress > _nextCommandAt ? _pendingAt + SettleAfterPress : _nextCommandAt;
-                wakeAt = sendAt < wakeAt ? sendAt : wakeAt;
-            }
+            wakeAt = sendAt;
         }
 
-        var wait = wakeAt - now;
+        var wait = wakeAt - time.GetUtcNow();
         return wait < TimeSpan.FromMilliseconds(200) ? TimeSpan.FromMilliseconds(200) : wait;
     }
 
     private async Task SendPendingAsync(CancellationToken cancellationToken)
     {
-        var now = time.GetUtcNow();
-        double target;
-        lock (_gate)
+        if (!_setpoints.TryTake(time.GetUtcNow(), out var target))
         {
-            if (_pending is not { } pending || now < _pendingAt + SettleAfterPress || now < _nextCommandAt)
-            {
-                return;
-            }
-
-            target = pending;
+            return;
         }
 
         if (_thermostat is null)
@@ -173,7 +134,6 @@ public sealed partial class NestClimate(
         }
 
         var commands = _thermostat is { } thermostat ? NestMapper.SetpointCommands(thermostat, target) : [];
-        _nextCommandAt = time.GetUtcNow() + BetweenCommands;
         var accepted = true;
         foreach (var command in commands)
         {
@@ -184,17 +144,7 @@ public sealed partial class NestClimate(
             }
         }
 
-        lock (_gate)
-        {
-            // A press that came in while this was being sent goes out next time.
-            if (_pending == target)
-            {
-                _pending = null;
-            }
-
-            _asked = accepted && commands.Count > 0 ? target : null;
-            _askedUntil = time.GetUtcNow() + HoldAskedTarget;
-        }
+        _setpoints.Sent(target, accepted && commands.Count > 0, time.GetUtcNow());
 
         // Off: nothing can be sent, and the panel keeps the asked-for target until Nest is switched on.
         if (commands.Count > 0)
@@ -215,7 +165,7 @@ public sealed partial class NestClimate(
         _thermostat = thermostat;
         if (thermostat is null)
         {
-            integrations.Report(Id, Name, IntegrationStatus.Degraded, string.IsNullOrWhiteSpace(settings.DeviceId)
+            integrations.Report(Integrations.Nest, IntegrationStatus.Degraded, string.IsNullOrWhiteSpace(settings.DeviceId)
                 ? "No thermostat on the Google account"
                 : "The configured Nest:DeviceId was not found");
             return;
@@ -224,32 +174,12 @@ public sealed partial class NestClimate(
         var now = time.GetUtcNow();
         store.Update(state =>
         {
-            var climate = NestMapper.ToClimate(thermostat, state.Climate);
-            lock (_gate)
-            {
-                if (_pending is { } pending)
-                {
-                    climate = climate with { TargetF = pending };
-                }
-                else if (_asked is { } asked)
-                {
-                    if (climate.TargetF == asked || now >= _askedUntil)
-                    {
-                        _asked = null;
-                    }
-                    else
-                    {
-                        climate = climate with { TargetF = asked };
-                    }
-                }
-            }
-
+            var climate = _setpoints.Overlay(NestMapper.ToClimate(thermostat, state.Climate), now);
             return climate == state.Climate ? state : state with { Climate = climate };
         });
 
         integrations.Report(
-            Id,
-            Name,
+            Integrations.Nest,
             thermostat.Online ? IntegrationStatus.Ok : IntegrationStatus.Degraded,
             !thermostat.Online ? "Thermostat is offline"
                 : thermostat.Eco ? "Eco mode is on"

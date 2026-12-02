@@ -28,10 +28,12 @@ internal sealed record NestThermostat(
 internal static class NestMapper
 {
     public const string ThermostatType = "sdm.devices.types.THERMOSTAT";
-    public const double MinTargetF = 50;
-    public const double MaxTargetF = 90;
 
-    /// <summary>How far apart the heat and cool setpoints are kept in HEATCOOL; the API refuses cool at or below heat.</summary>
+    /// <summary>
+    /// How far apart the heat and cool setpoints are kept in HEATCOOL; the API refuses cool at or
+    /// below heat. Both stay inside the panel's range, so the side being moved stops short of the
+    /// end of the range by this much.
+    /// </summary>
     public const double RangeGapF = 3;
 
     private const string Traits = "sdm.devices.traits.";
@@ -98,7 +100,7 @@ internal static class NestMapper
             return [];
         }
 
-        var target = Math.Clamp(Math.Round(targetF), MinTargetF, MaxTargetF);
+        var target = ClimateState.NormalizeTarget(targetF);
         var commands = new List<JsonObject>();
         if (thermostat.Eco)
         {
@@ -119,13 +121,13 @@ internal static class NestMapper
                 var coolF = (thermostat.CoolC ?? thermostat.EcoCoolC) is { } coolC ? Math.Round(ToF(coolC)) : target + RangeGapF;
                 if (Side(thermostat) == ClimateMode.Cool)
                 {
-                    coolF = target;
-                    heatF = Math.Min(heatF, coolF - RangeGapF);
+                    coolF = Math.Max(target, ClimateState.MinTargetF + RangeGapF);
+                    heatF = Math.Clamp(heatF, ClimateState.MinTargetF, coolF - RangeGapF);
                 }
                 else
                 {
-                    heatF = target;
-                    coolF = Math.Max(coolF, heatF + RangeGapF);
+                    heatF = Math.Min(target, ClimateState.MaxTargetF - RangeGapF);
+                    coolF = Math.Clamp(coolF, heatF + RangeGapF, ClimateState.MaxTargetF);
                 }
 
                 commands.Add(Command("ThermostatTemperatureSetpoint.SetRange", new JsonObject { ["heatCelsius"] = ToC(heatF), ["coolCelsius"] = ToC(coolF) }));

@@ -199,6 +199,35 @@ public class NestTests
     }
 
     [Fact]
+    public void Heat_cool_at_the_top_caps_cool_at_90_and_lowers_heat_to_87()
+    {
+        // Heat 68°F, cool 70°F, room 66°F: the heat side is shown. Cool can't go past 90, so heat stops 3° below it.
+        var thermostat = Thermostat(mode: "HEATCOOL", ambientC: 19, heatC: 20, coolC: 21.11);
+
+        Json(NestMapper.SetpointCommands(thermostat, 90)).ShouldBe(
+            ["""{"command":"sdm.devices.commands.ThermostatTemperatureSetpoint.SetRange","params":{"heatCelsius":30.56,"coolCelsius":32.22}}"""]);
+    }
+
+    [Fact]
+    public void Heat_cool_at_the_bottom_floors_heat_at_50_and_raises_cool_to_53()
+    {
+        // Heat 68°F, cool 74°F, cooling. Heat can't go below 50, so cool stops 3° above it.
+        var thermostat = Thermostat(mode: "HEATCOOL", hvac: "COOLING", heatC: 20, coolC: 23.33);
+
+        Json(NestMapper.SetpointCommands(thermostat, 50)).ShouldBe(
+            ["""{"command":"sdm.devices.commands.ThermostatTemperatureSetpoint.SetRange","params":{"heatCelsius":10,"coolCelsius":11.67}}"""]);
+    }
+
+    [Fact]
+    public void Heat_cool_keeps_the_side_not_moved_inside_the_range()
+    {
+        // A cool setpoint of 95°F reported by the thermostat is brought back to 90 when the heat side moves.
+        var thermostat = Thermostat(mode: "HEATCOOL", ambientC: 19, heatC: 20, coolC: 35);
+
+        Json(NestMapper.SetpointCommands(thermostat, 69)).Single().ShouldContain("\"coolCelsius\":32.22");
+    }
+
+    [Fact]
     public void Error_responses_give_their_status()
     {
         NestMapper.ErrorStatus("""{"error":{"code":400,"message":"Command not allowed when thermostat in MANUAL_ECO mode.","status":"FAILED_PRECONDITION"}}""")
