@@ -25,7 +25,7 @@ public sealed class SimulatedPlugs(StateStore store, IntegrationRegistry integra
                 new Plug("desk-fan", "Desk fan", false, 0),
             ]),
         });
-        integrations.Report("plugs", "Smart plugs", IntegrationStatus.Simulated, "Needs Home Assistant (Tuya)");
+        integrations.Report(Integrations.Plugs, IntegrationStatus.Simulated, "Needs Home Assistant (Tuya)");
         return Task.CompletedTask;
     }
 

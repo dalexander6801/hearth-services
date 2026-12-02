@@ -95,7 +95,7 @@ public class TomTomMapperTests
                 "historicTrafficTravelTimeInSeconds": {{historic}}, "trafficDelayInSeconds": 0 } } ] }
             """).RootElement;
 
-        (TomTomMapper.ToRoute(Downtown, json) with { Path = [] }).ShouldBe(new CommuteRoute("downtown", "Downtown", minutes, typical, delay, note, []));
+        (TomTomMapper.ToRoute(Downtown, json)! with { Path = [] }).ShouldBe(new CommuteRoute("downtown", "Downtown", minutes, typical, delay, note, []));
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public class TomTomMapperTests
         // 442 s live, 418 s historic, 334 s with no traffic.
         var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "TomTom", "route-central-richmond.json"))).RootElement;
 
-        var route = TomTomMapper.ToRoute(Downtown, json);
+        var route = TomTomMapper.ToRoute(Downtown, json)!;
 
         (route with { Path = [] }).ShouldBe(new CommuteRoute("downtown", "Downtown", 7, 7, 0, "Usual traffic", []));
         route.Path.ShouldBeEmpty();
