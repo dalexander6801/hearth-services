@@ -3,7 +3,8 @@
   Ships the committed state of hearth-services and hearth-ui to the Pi and restarts the panel.
 
 .DESCRIPTION
-  Sends `git archive HEAD` of each repo over SSH, builds the containers on the Pi and reloads
+  Sends `git archive HEAD` of each repo over SSH, builds the containers on the Pi (pulling fresh
+  base images each time) and reloads
   the kiosk browser. Uncommitted changes are not deployed. Needs key-based SSH to the Pi (the
   "hearth-pi" alias in ~/.ssh/config by default) and pi/provision.sh to have been run there once.
 
@@ -42,7 +43,9 @@ Send-Repo $servicesRepo 'hearth-services'
 Send-Repo $uiRepo 'hearth-ui'
 
 Write-Host 'Building and restarting on the Pi (the first build takes several minutes)...'
-ssh $target 'cd /opt/hearth/hearth-services/deploy && docker compose up -d --build && sudo systemctl restart hearth-kiosk'
+# --pull fetches the current base images (dotnet/sdk, dotnet/aspnet, node, nginx) on every build, so
+# their security fixes reach the Pi; without it Docker keeps reusing the copies it cached first.
+ssh $target 'cd /opt/hearth/hearth-services/deploy && docker compose build --pull && docker compose up -d && sudo systemctl restart hearth-kiosk'
 if ($LASTEXITCODE -ne 0) { throw 'remote build or restart failed' }
 
 Write-Host 'Deployed.'

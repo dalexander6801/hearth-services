@@ -3,9 +3,10 @@
   Pairs Hearth with a Philips Hue bridge and stores the app key without showing it.
 
 .DESCRIPTION
-  Asks the bridge for an application key, retrying until someone presses the round link button
-  on top of the bridge (or the time runs out). Also reads the bridge's certificate fingerprint so
-  the adapter can pin it.
+  Reads the bridge's certificate fingerprint (trust on first use), then asks the bridge for an
+  application key, retrying until someone presses the round link button on top of the bridge (or
+  the time runs out). Every key request goes over a connection whose certificate must match that
+  fingerprint, and the adapter pins the same fingerprint afterwards.
 
   By default the three settings (Hue:BridgeAddress, Hue:AppKey, Hue:CertificateSha256) go into
   .NET user secrets for src/Hearth.Api, which live in your profile, outside the repo, and are read
@@ -27,6 +28,7 @@ function Get-CertificateSha256([string] $address) {
     $tcp = [Net.Sockets.TcpClient]::new($address, 443)
     try {
         # The bridge's certificate is signed by Signify's private root, so accept it here only to read it.
+        # Nothing is sent on this connection; the key requests below are pinned to what it presents.
         $ssl = [Net.Security.SslStream]::new($tcp.GetStream(), $false, { $true })
         $ssl.AuthenticateAsClient($address)
         $raw = $ssl.RemoteCertificate.GetRawCertData()
@@ -38,37 +40,87 @@ function Get-CertificateSha256([string] $address) {
     }
 }
 
+# An HttpClient that only completes a connection to the bridge whose certificate was read above: its
+# validation callback accepts a certificate whose SHA-256 equals that fingerprint and nothing else.
+# Compiled C# rather than a script block, because HttpClient may run the callback on a thread that has
+# no PowerShell runspace.
+$references = @{}
+if ($PSVersionTable.PSEdition -ne 'Core') {
+    # Windows PowerShell (.NET Framework) does not load or reference System.Net.Http by default.
+    Add-Type -AssemblyName System.Net.Http
+    $references = @{ ReferencedAssemblies = 'System.Net.Http' }
+}
+Add-Type @references -TypeDefinition @"
+using System;
+using System.Net.Http;
+using System.Security.Cryptography;
+
+public static class HearthHuePinnedClient
+{
+    public static HttpClient Create(string sha256Hex, TimeSpan timeout)
+    {
+        string pinned = sha256Hex.Replace(":", "").Trim().ToUpperInvariant();
+        HttpClientHandler handler = new HttpClientHandler();
+        handler.ServerCertificateCustomValidationCallback = (request, certificate, chain, errors) =>
+        {
+            if (certificate == null) { return false; }
+            using (SHA256 sha = SHA256.Create())
+            {
+                string presented = BitConverter.ToString(sha.ComputeHash(certificate.GetRawCertData())).Replace("-", "");
+                return string.Equals(presented, pinned, StringComparison.Ordinal);
+            }
+        };
+        HttpClient client = new HttpClient(handler, true);
+        client.Timeout = timeout;
+        return client;
+    }
+}
+"@
+
 $fingerprint = Get-CertificateSha256 $Bridge
 Write-Host "Bridge certificate SHA-256: $fingerprint"
 Write-Host "Press the link button on the bridge now. Waiting up to $TimeoutSeconds seconds..."
 
-# Windows PowerShell mangles quotes and encoding when passing JSON to a native program, so send it from a file.
-$body = New-TemporaryFile
+# The bridge speaks TLS 1.2, which Windows PowerShell does not always offer by default.
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+# Trust on first use: the fingerprint comes from the first connection above, and the key is asked for
+# and received only over connections that present that same certificate. Anything else at the address
+# fails the TLS handshake before the request is sent.
 # No "generatekey": that only adds the entertainment-streaming client key, which Hearth doesn't use, and
 # this bridge firmware (1.78) rejects it with "parameter, generatekey, not available".
-[IO.File]::WriteAllText($body, '{"devicetype":"hearth#panel"}')
+$body = '{"devicetype":"hearth#panel"}'
 $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
 $key = $null
-while (-not $key) {
-    # curl.exe ships with Windows; -k because the certificate is checked by fingerprint above.
-    $response = curl.exe -sk --max-time 5 -X POST "https://$Bridge/api" -H 'Content-Type: application/json' --data-binary "@$body"
-    if ($LASTEXITCODE -ne 0) { throw "The bridge at $Bridge did not answer (curl exit $LASTEXITCODE)." }
+$client = [HearthHuePinnedClient]::Create($fingerprint, [TimeSpan]::FromSeconds(5))
+try {
+    while (-not $key) {
+        try {
+            $content = [Net.Http.StringContent]::new($body, [Text.Encoding]::UTF8, 'application/json')
+            $reply = $client.PostAsync("https://$Bridge/api", $content).GetAwaiter().GetResult()
+            $response = $reply.Content.ReadAsStringAsync().GetAwaiter().GetResult()
+        }
+        catch {
+            throw "The bridge at $Bridge did not answer over a connection presenting certificate $fingerprint ($($_.Exception.GetBaseException().Message))."
+        }
 
-    $result = @($response | ConvertFrom-Json)[0]
-    if ($result.success) {
-        $key = $result.success.username
-    }
-    elseif ($result.error.type -ne 101) {
-        throw "The bridge refused pairing: $($result.error.description)"
-    }
-    elseif ((Get-Date) -gt $deadline) {
-        throw 'Timed out waiting for the link button.'
-    }
-    else {
-        Start-Sleep -Seconds 2
+        $result = @($response | ConvertFrom-Json)[0]
+        if ($result.success) {
+            $key = $result.success.username
+        }
+        elseif ($result.error.type -ne 101) {
+            throw "The bridge refused pairing: $($result.error.description)"
+        }
+        elseif ((Get-Date) -gt $deadline) {
+            throw 'Timed out waiting for the link button.'
+        }
+        else {
+            Start-Sleep -Seconds 2
+        }
     }
 }
-Remove-Item $body
+finally {
+    $client.Dispose()
+}
 
 if ($EnvFile) {
     $kept = if (Test-Path $EnvFile) { Get-Content $EnvFile | Where-Object { $_ -notmatch '^Hue__(BridgeAddress|AppKey|CertificateSha256)=' } } else { @() }

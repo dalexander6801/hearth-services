@@ -37,11 +37,12 @@ if (Test-Path $secretsFile) {
 if (-not $ClientId) { $ClientId = $secrets['Spotify:ClientId'] }
 if (-not $ClientId) { throw 'No client id. Pass -ClientId, or: dotnet user-secrets set Spotify:ClientId <id> --project src/Hearth.Api' }
 
-# What the panel reads and controls: playback, devices, queue, playlists, saved tracks, recent plays.
-$scopes = @(
-    'user-read-playback-state', 'user-modify-playback-state', 'user-read-currently-playing',
-    'playlist-read-private', 'playlist-read-collaborative', 'user-library-read', 'user-read-recently-played'
-) -join ' '
+# Only what the backend uses (src/Hearth.Infrastructure/Spotify): reading the player and the device
+# list (GET me/player, me/player/devices) needs user-read-playback-state; play, pause, next,
+# previous, volume and moving playback to another speaker (me/player/*) need
+# user-modify-playback-state. Add a scope here only together with code that calls an endpoint
+# needing it, then run this script again: a refresh token keeps the scopes it was approved with.
+$scopes = @('user-read-playback-state', 'user-modify-playback-state') -join ' '
 
 function New-RandomText([int] $length) {
     $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'
