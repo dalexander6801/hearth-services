@@ -1,0 +1,28 @@
+{
+  "href": "https://api.spotify.com/v1/artists/x00000000000000000r001/albums?include_groups=album,single&offset=0&limit=10",
+  "limit": 10,
+  "next": null,
+  "offset": 0,
+  "previous": null,
+  "total": 2,
+  "items": [
+    {
+      "album_type": "album",
+      "total_tracks": 2,
+      "images": [{ "url": "https://i.scdn.co/image/example-album-300", "height": 300, "width": 300 }],
+      "name": "Example Album",
+      "type": "album",
+      "uri": "spotify:album:x00000000000000000a001",
+      "artists": [{ "name": "Example Artist" }]
+    },
+    {
+      "album_type": "single",
+      "total_tracks": 1,
+      "images": [],
+      "name": "Example Single",
+      "type": "album",
+      "uri": "spotify:album:x00000000000000000a002",
+      "artists": [{ "name": "Example Artist" }]
+    }
+  ]
+}

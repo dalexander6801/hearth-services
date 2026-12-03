@@ -7,6 +7,7 @@ using Hearth.Application;
 using Hearth.Domain;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Hearth.Infrastructure.Spotify;
 
@@ -17,14 +18,17 @@ namespace Hearth.Infrastructure.Spotify;
 /// when something does, since the panel advances the progress bar itself.
 ///
 /// Checked against a real account on 2026-12-01: reads, start on a device, pause, resume, volume, skip.
+/// Not yet checked against a real account: choosing what to play, shuffle, repeat, seek, queue, and
+/// the music browser (SpotifyMedia.Library.cs), which were built from Spotify's reference pages.
 /// </summary>
 public sealed partial class SpotifyMedia(
     StateStore store,
     IntegrationRegistry integrations,
     SpotifyTokens tokens,
+    IOptions<SpotifyOptions> options,
     IHttpClientFactory httpClients,
     TimeProvider time,
-    ILogger<SpotifyMedia> logger) : BackgroundService, IMediaProvider
+    ILogger<SpotifyMedia> logger) : BackgroundService, IMediaProvider, IMediaLibrary
 {
     public const string HttpClientName = "spotify";
     private static readonly Uri Api = new("https://api.spotify.com/v1/");
@@ -52,13 +56,71 @@ public sealed partial class SpotifyMedia(
         };
 
         var status = await SendAsync(method, path, null, cancellationToken);
-        // Nothing active: start again on the speaker that last played, as the Spotify app does.
-        if (action == MediaAction.Play && status == HttpStatusCode.NotFound && _lastDeviceId is { } deviceId)
+        // Nothing active: start again on the speaker that last played, as the Spotify app does, or on the panel's own.
+        if (action == MediaAction.Play && status == HttpStatusCode.NotFound && await DeviceToStartAsync(cancellationToken) is { } device)
         {
-            await SendAsync(HttpMethod.Put, "me/player", Transfer(deviceId, play: true), cancellationToken);
+            await SendAsync(HttpMethod.Put, "me/player", Transfer(device.Id, play: true), cancellationToken);
         }
 
         Poke();
+    }
+
+    public async Task<bool> StartAsync(string? contextUri, string? trackUri, CancellationToken cancellationToken)
+    {
+        // Liked Songs has no context URI Spotify reliably plays, so it goes as its list of tracks.
+        IReadOnlyList<string> liked = contextUri == MediaItem.LikedSongsUri
+            ? [.. ((await GetCollectionAsync(MediaItem.LikedSongsUri, cancellationToken))?.Items ?? []).Select(i => i.Uri)]
+            : [];
+        if (SpotifyBrowseMapper.PlayBody(contextUri, trackUri, liked) is not { } body)
+        {
+            return false;
+        }
+
+        var status = await SendAsync(HttpMethod.Put, "me/player/play", body, cancellationToken);
+        // Nothing active: start it on a speaker by name, which also makes that speaker the active one.
+        if (status == HttpStatusCode.NotFound && await DeviceToStartAsync(cancellationToken) is { } device)
+        {
+            await SendAsync(HttpMethod.Put, $"me/player/play?device_id={Uri.EscapeDataString(device.Id)}", body, cancellationToken);
+        }
+
+        Poke();
+        return true;
+    }
+
+    public async Task SetShuffleAsync(bool on, CancellationToken cancellationToken)
+    {
+        await SendAsync(HttpMethod.Put, $"me/player/shuffle?state={(on ? "true" : "false")}", null, cancellationToken);
+        Poke();
+    }
+
+    public async Task SetRepeatAsync(RepeatMode repeat, CancellationToken cancellationToken)
+    {
+        var state = repeat switch
+        {
+            RepeatMode.One => "track",
+            RepeatMode.All => "context",
+            _ => "off",
+        };
+        await SendAsync(HttpMethod.Put, $"me/player/repeat?state={state}", null, cancellationToken);
+        Poke();
+    }
+
+    public async Task SeekAsync(int positionMs, CancellationToken cancellationToken)
+    {
+        var position = MediaState.NormalizePosition(positionMs, store.Current.Media.Track);
+        await SendAsync(HttpMethod.Put, $"me/player/seek?position_ms={position}", null, cancellationToken);
+        Poke();
+    }
+
+    public async Task<bool> QueueAsync(string trackUri, CancellationToken cancellationToken)
+    {
+        if (MediaItem.KindOf(trackUri) != MediaItemKind.Track)
+        {
+            return false;
+        }
+
+        await SendAsync(HttpMethod.Post, $"me/player/queue?uri={Uri.EscapeDataString(trackUri)}", null, cancellationToken);
+        return true;
     }
 
     public async Task SetVolumeAsync(int volume, CancellationToken cancellationToken)
@@ -90,7 +152,7 @@ public sealed partial class SpotifyMedia(
             try
             {
                 wait = await PollAsync(stoppingToken);
-                var notice = tokens.ExpiryNotice();
+                var notice = tokens.ExpiryNotice() ?? BrowseNotice();
                 integrations.Report(Integrations.Spotify, notice is null ? IntegrationStatus.Ok : IntegrationStatus.Degraded, notice);
             }
             catch (SpotifySignInExpiredException ex)
@@ -215,6 +277,7 @@ public sealed partial class SpotifyMedia(
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 _retryAfter = RetryDelay(response.Headers.RetryAfter, time.GetUtcNow());
+                _quietUntil = time.GetUtcNow() + _retryAfter;
                 response.Dispose();
                 throw new HttpRequestException("Spotify rate limit", null, HttpStatusCode.TooManyRequests);
             }
@@ -231,6 +294,18 @@ public sealed partial class SpotifyMedia(
 
     private static JsonObject Transfer(string deviceId, bool play) =>
         new() { ["device_ids"] = new JsonArray(deviceId), ["play"] = play };
+
+    /// <summary>With nothing active: the speaker to start on, from a fresh device list (<see cref="MediaState.DeviceToStart"/>).</summary>
+    private async Task<MediaDevice?> DeviceToStartAsync(CancellationToken cancellationToken)
+    {
+        using (var devicesJson = await GetAsync(SpotifyMapper.DevicesPath, cancellationToken))
+        {
+            _devices = devicesJson is null ? [] : SpotifyMapper.ToDevices(devicesJson.RootElement);
+            _devicesAt = time.GetUtcNow();
+        }
+
+        return MediaState.DeviceToStart(_devices, _lastDeviceId, options.Value.PanelDeviceName);
+    }
 
     private void Poke()
     {

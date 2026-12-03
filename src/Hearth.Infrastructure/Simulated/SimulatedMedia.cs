@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using Hearth.Application;
 using Hearth.Domain;
 using Microsoft.Extensions.Hosting;
@@ -5,22 +6,18 @@ using Microsoft.Extensions.Hosting;
 namespace Hearth.Infrastructure.Simulated;
 
 /// <summary>
-/// A pretend player that works through a short made-up playlist. It publishes state the way the
-/// Spotify adapter will: a position plus the moment it was sampled, pushed only when something
-/// changes, with clients advancing the progress bar themselves.
+/// A pretend player over a small made-up catalog (<see cref="SimulatedCatalog"/>). It publishes state
+/// the way the Spotify adapter does: a position plus the moment it was sampled, pushed only when
+/// something changes, with clients advancing the progress bar themselves. Its browser answers from
+/// the same catalog, so the panel's music browser works with no Spotify account.
 /// </summary>
-public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integrations, TimeProvider time) : BackgroundService, IMediaProvider
+public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integrations, TimeProvider time) : BackgroundService, IMediaProvider, IMediaLibrary
 {
-    private static readonly Track[] Tracks =
-    [
-        new("Paper Lanterns", "The Low Tide", "Harbour Songs", null, 214_000),
-        new("Slow Orbit", "Marlowe Quartet", "Night Maps", null, 187_000),
-        new("Copper Morning", "Ida Fenn", "Small Hours", null, 242_000),
-        new("Glass Garden", "Northfield", "Glass Garden", null, 203_000),
-        new("Last Train Home", "The Low Tide", "Harbour Songs", null, 228_000),
-    ];
+    // Changed only inside store.Update, which runs under the store's lock.
+    private ImmutableQueue<Track> _queue = [];
 
-    internal static IReadOnlyList<Track> Playlist => Tracks;
+    /// <summary>The tracks the player starts on and cycles through.</summary>
+    internal static IReadOnlyList<Track> Playlist => SimulatedCatalog.Evening.Tracks;
 
     public Task ControlAsync(MediaAction action, CancellationToken cancellationToken)
     {
@@ -30,7 +27,7 @@ public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integra
             Media = action switch
             {
                 // Already playing: nothing to do. Resuming keeps the position it paused at.
-                MediaAction.Play when !state.Media.IsPlaying => state.Media with { IsPlaying = true, ProgressAt = now },
+                MediaAction.Play when !state.Media.IsPlaying => Started(state.Media) with { IsPlaying = state.Media.Track is not null, ProgressAt = now },
                 MediaAction.Pause when state.Media.IsPlaying => state.Media with { IsPlaying = false, ProgressMs = state.Media.PositionAt(now), ProgressAt = now },
                 MediaAction.Next => Skipped(state.Media, 1, now),
                 MediaAction.Previous => Skipped(state.Media, -1, now),
@@ -59,6 +56,78 @@ public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integra
         return Task.FromResult(found);
     }
 
+    public Task<bool> StartAsync(string? contextUri, string? trackUri, CancellationToken cancellationToken)
+    {
+        var track = SimulatedCatalog.FindTrack(trackUri);
+        var tracks = contextUri is null ? null : SimulatedCatalog.TracksOf(contextUri);
+        var known = (trackUri is null || track is not null) && (contextUri is null || tracks is { Count: > 0 });
+        var first = track ?? tracks?[0];
+        if (!known || first is null || (track is not null && tracks is not null && !tracks.Contains(track)))
+        {
+            return Task.FromResult(false);
+        }
+
+        // An artist plays from its first track; a track chosen within an artist plays alone, as on Spotify.
+        var context = MediaItem.KindOf(contextUri) == MediaItemKind.Artist && track is not null ? null : contextUri;
+        var now = time.GetUtcNow();
+        store.Update(state => state with
+        {
+            Media = Started(state.Media) with
+            {
+                IsPlaying = true,
+                Track = first,
+                ProgressMs = 0,
+                ProgressAt = now,
+                ContextUri = context,
+            },
+        });
+        return Task.FromResult(true);
+    }
+
+    public Task SetShuffleAsync(bool on, CancellationToken cancellationToken)
+    {
+        store.Update(state => state with { Media = state.Media with { Shuffle = on } });
+        return Task.CompletedTask;
+    }
+
+    public Task SetRepeatAsync(RepeatMode repeat, CancellationToken cancellationToken)
+    {
+        store.Update(state => state with { Media = state.Media with { Repeat = repeat } });
+        return Task.CompletedTask;
+    }
+
+    public Task SeekAsync(int positionMs, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        store.Update(state => state with
+        {
+            Media = state.Media with { ProgressMs = MediaState.NormalizePosition(positionMs, state.Media.Track), ProgressAt = now },
+        });
+        return Task.CompletedTask;
+    }
+
+    public Task<bool> QueueAsync(string trackUri, CancellationToken cancellationToken)
+    {
+        if (SimulatedCatalog.FindTrack(trackUri) is not { } track)
+        {
+            return Task.FromResult(false);
+        }
+
+        store.Update(state =>
+        {
+            _queue = _queue.Enqueue(track);
+            return state;
+        });
+        return Task.FromResult(true);
+    }
+
+    public Task<MediaLibrary> GetLibraryAsync(CancellationToken cancellationToken) => Task.FromResult(SimulatedCatalog.Library());
+
+    public Task<MediaDetail?> GetCollectionAsync(string uri, CancellationToken cancellationToken) => Task.FromResult(SimulatedCatalog.Collection(uri));
+
+    public Task<MediaSearchResults> SearchAsync(string query, CancellationToken cancellationToken) =>
+        Task.FromResult(string.IsNullOrWhiteSpace(query) ? MediaSearchResults.Empty : SimulatedCatalog.Search(query.Trim()));
+
     /// <summary>Where playback is at <paramref name="now"/>, given the last sampled position.</summary>
     internal static int Position(MediaState media, DateTimeOffset now)
     {
@@ -72,7 +141,7 @@ public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integra
         {
             Media = new MediaState(
                 true,
-                Tracks[0],
+                Playlist[0],
                 62_000,
                 time.GetUtcNow(),
                 35,
@@ -81,9 +150,11 @@ public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integra
                 [
                     new MediaDevice("living-room", "Living room", MediaDeviceKind.Speaker, true),
                     new MediaDevice("bedroom", "Bedroom", MediaDeviceKind.Speaker, false),
+                    new MediaDevice("hearth-panel", MediaState.PanelDeviceName, MediaDeviceKind.Speaker, false),
                     new MediaDevice("phone", "Phone", MediaDeviceKind.Phone, false),
                 ],
-                []),
+                [],
+                SimulatedCatalog.Evening.Uri),
         });
         integrations.Report(Integrations.Spotify, IntegrationStatus.Simulated, "Not connected yet");
 
@@ -92,19 +163,52 @@ public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integra
         {
             var now = time.GetUtcNow();
             store.Update(state => state.Media is { IsPlaying: true, Track: { } track } media && media.PositionAt(now) >= track.DurationMs
-                ? state with { Media = Skipped(media, 1, now) }
+                ? state with { Media = media.Repeat == RepeatMode.One ? media with { ProgressMs = 0, ProgressAt = now } : Skipped(media, 1, now) }
                 : state);
         }
     }
 
-    /// <summary>
-    /// The next or previous track, worked out from the track the store holds, so that concurrent skips
-    /// each move on from the one before.
-    /// </summary>
-    private static MediaState Skipped(MediaState media, int by, DateTimeOffset now)
+    /// <summary>The player with a speaker active, as Spotify picks one when nothing is.</summary>
+    private static MediaState Started(MediaState media)
     {
-        var current = media.Track is { } track ? Math.Max(0, Array.IndexOf(Tracks, track)) : 0;
-        var next = ((current + by) % Tracks.Length + Tracks.Length) % Tracks.Length;
-        return media with { Track = Tracks[next], ProgressMs = 0, ProgressAt = now };
+        if (media.Devices.Any(d => d.Active) || MediaState.DeviceToStart(media.Devices, null, MediaState.PanelDeviceName) is not { } device)
+        {
+            return media;
+        }
+
+        return media with { Devices = [.. media.Devices.Select(d => d with { Active = d.Id == device.Id })] };
+    }
+
+    /// <summary>
+    /// The next or previous track, worked out from the track and context the store holds, so that
+    /// concurrent skips each move on from the one before. A queued track plays next first. Runs
+    /// inside store.Update.
+    /// </summary>
+    private MediaState Skipped(MediaState media, int by, DateTimeOffset now)
+    {
+        if (by > 0 && !_queue.IsEmpty)
+        {
+            _queue = _queue.Dequeue(out var queued);
+            return media with { Track = queued, ProgressMs = 0, ProgressAt = now };
+        }
+
+        // A track playing on its own carries on into the evening mix, as Spotify carries on with similar music.
+        var tracks = (media.ContextUri is { } context ? SimulatedCatalog.TracksOf(context) : null) ?? Playlist;
+        var current = media.Track is { } track ? Math.Max(0, IndexOf(tracks, track)) : 0;
+        var next = ((current + by) % tracks.Count + tracks.Count) % tracks.Count;
+        return media with { Track = tracks[next], ProgressMs = 0, ProgressAt = now };
+    }
+
+    private static int IndexOf(IReadOnlyList<Track> tracks, Track track)
+    {
+        for (var i = 0; i < tracks.Count; i++)
+        {
+            if (tracks[i] == track)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 }

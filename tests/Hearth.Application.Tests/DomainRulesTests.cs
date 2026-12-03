@@ -93,6 +93,51 @@ public class FailuresTests
     }
 }
 
+public class MediaRulesTests
+{
+    private static readonly MediaDevice Phone = new("phone", "Phone", MediaDeviceKind.Phone, false);
+    private static readonly MediaDevice Kitchen = new("kitchen", "Kitchen", MediaDeviceKind.Speaker, false);
+    private static readonly MediaDevice Panel = new("panel", MediaState.PanelDeviceName, MediaDeviceKind.Speaker, false);
+
+    [Fact]
+    public void Music_starts_where_it_last_played_then_on_the_panel_then_anywhere()
+    {
+        MediaState.DeviceToStart([Phone, Kitchen, Panel], "kitchen", MediaState.PanelDeviceName).ShouldBe(Kitchen);
+        // The last one has gone (switched off): the panel's own speaker.
+        MediaState.DeviceToStart([Phone, Panel], "kitchen", MediaState.PanelDeviceName).ShouldBe(Panel);
+        MediaState.DeviceToStart([Phone, Kitchen], null, MediaState.PanelDeviceName).ShouldBe(Phone);
+        MediaState.DeviceToStart([], "kitchen", MediaState.PanelDeviceName).ShouldBeNull();
+        // One already playing wins.
+        MediaState.DeviceToStart([Phone, Kitchen with { Active = true }, Panel], null, MediaState.PanelDeviceName).ShouldBe(Kitchen with { Active = true });
+    }
+
+    [Theory]
+    [InlineData(-10, 0)]
+    [InlineData(5_000, 5_000)]
+    [InlineData(99_000, 10_000)]
+    public void A_seek_stays_within_the_track(int asked, int expected) =>
+        MediaState.NormalizePosition(asked, new Track("Song", "Artist", "Album", null, 10_000)).ShouldBe(expected);
+
+    [Fact]
+    public void With_no_track_there_is_nowhere_to_seek_but_the_start() =>
+        MediaState.NormalizePosition(5_000, null).ShouldBe(0);
+
+    [Theory]
+    [InlineData("spotify:track:abc123", MediaItemKind.Track)]
+    [InlineData("spotify:album:abc123", MediaItemKind.Album)]
+    [InlineData("spotify:artist:abc123", MediaItemKind.Artist)]
+    [InlineData("spotify:playlist:abc123", MediaItemKind.Playlist)]
+    [InlineData(MediaItem.LikedSongsUri, MediaItemKind.Playlist)]
+    [InlineData("spotify:episode:abc123", null)]
+    [InlineData("spotify:track:abc/../x", null)]
+    [InlineData("spotify:track:", null)]
+    [InlineData("spotify:track:a:b", null)]
+    [InlineData("https://open.spotify.com/track/abc", null)]
+    [InlineData(null, null)]
+    public void Only_spotify_music_uris_name_something_to_play(string? uri, MediaItemKind? kind) =>
+        MediaItem.KindOf(uri).ShouldBe(kind);
+}
+
 public class IntegrationsTests
 {
     [Fact]

@@ -37,12 +37,23 @@ if (Test-Path $secretsFile) {
 if (-not $ClientId) { $ClientId = $secrets['Spotify:ClientId'] }
 if (-not $ClientId) { throw 'No client id. Pass -ClientId, or: dotnet user-secrets set Spotify:ClientId <id> --project src/Hearth.Api' }
 
-# Only what the backend uses (src/Hearth.Infrastructure/Spotify): reading the player and the device
-# list (GET me/player, me/player/devices) needs user-read-playback-state; play, pause, next,
-# previous, volume and moving playback to another speaker (me/player/*) need
-# user-modify-playback-state. Add a scope here only together with code that calls an endpoint
-# needing it, then run this script again: a refresh token keeps the scopes it was approved with.
-$scopes = @('user-read-playback-state', 'user-modify-playback-state') -join ' '
+# Only what the backend uses (src/Hearth.Infrastructure/Spotify):
+#   user-read-playback-state      the player and the device list (GET me/player, me/player/devices)
+#   user-modify-playback-state    play (including choosing an album, playlist or track), pause, next,
+#                                 previous, volume, shuffle, repeat, seek, add to queue, and moving
+#                                 playback to another speaker (me/player/*)
+#   playlist-read-private         the music browser: your playlists and their songs (GET me/playlists,
+#   playlist-read-collaborative     playlists/{id}), including collaborative ones
+#   user-library-read             saved albums and Liked Songs (GET me/albums, me/tracks)
+#   user-read-recently-played     recent plays (GET me/player/recently-played)
+# Search, albums and artists need no scope. SpotifyBrowseMapper.BrowseScopes lists the browser's
+# four; the panel's health screen asks for this script again while a sign-in lacks them. Add a scope
+# here only together with code that calls an endpoint needing it, then run this script again: a
+# refresh token keeps the scopes it was approved with.
+$scopes = @(
+    'user-read-playback-state', 'user-modify-playback-state',
+    'playlist-read-private', 'playlist-read-collaborative', 'user-library-read', 'user-read-recently-played'
+) -join ' '
 
 function New-RandomText([int] $length) {
     $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'

@@ -124,7 +124,7 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         var client = app.CreateClient();
         var before = await StateAsync(client);
 
-        foreach (var path in new[] { "/api/climate", "/api/lights/all", "/api/plugs/desk-fan", "/api/media/volume", "/api/media/device", "/api/timers", "/api/bluetooth/scan" })
+        foreach (var path in new[] { "/api/climate", "/api/lights/all", "/api/plugs/desk-fan", "/api/media/volume", "/api/media/device", "/api/timers", "/api/bluetooth/scan", "/api/media/shuffle", "/api/media/repeat", "/api/media/seek", "/api/media/queue", "/api/media/start" })
         {
             (await client.PostAsJsonAsync(path, new { }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest, path);
         }
@@ -259,6 +259,85 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         var coffee = plugs.GetProperty("plugs").EnumerateArray().Single(p => p.GetProperty("id").GetString() == "coffee-maker");
         coffee.GetProperty("on").GetBoolean().ShouldBeTrue();
         coffee.GetProperty("watts").GetDouble().ShouldBe(950);
+    }
+
+    [Fact]
+    public async Task Music_can_be_chosen_from_the_library_then_shuffled_repeated_sought_and_queued()
+    {
+        var client = app.CreateClient();
+        var library = await client.GetFromJsonAsync<JsonElement>("/api/media/library", Ct);
+        library.GetProperty("playlists")[0].GetProperty("uri").GetString().ShouldBe(MediaItem.LikedSongsUri);
+        var playlist = library.GetProperty("playlists")[1].GetProperty("uri").GetString()!;
+        var detail = await client.GetFromJsonAsync<JsonElement>($"/api/media/collections/{Uri.EscapeDataString(playlist)}", Ct);
+        var second = detail.GetProperty("items")[1].GetProperty("uri").GetString()!;
+
+        (await client.PostAsJsonAsync("/api/media/start", new { contextUri = playlist, trackUri = second }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var media = (await StateAsync(client)).GetProperty("media");
+        media.GetProperty("isPlaying").GetBoolean().ShouldBeTrue();
+        media.GetProperty("track").GetProperty("uri").GetString().ShouldBe(second);
+        media.GetProperty("contextUri").GetString().ShouldBe(playlist);
+
+        (await client.PostAsJsonAsync("/api/media/shuffle", new { on = true }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsJsonAsync("/api/media/repeat", new { repeat = "one" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsJsonAsync("/api/media/seek", new { positionMs = 30_000 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsJsonAsync("/api/media/queue", new { uri = second }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        media = (await StateAsync(client)).GetProperty("media");
+        media.GetProperty("shuffle").GetBoolean().ShouldBeTrue();
+        media.GetProperty("repeat").GetString().ShouldBe("one");
+        media.GetProperty("progressMs").GetInt32().ShouldBe(30_000);
+
+        // Back as the other tests expect it.
+        (await client.PostAsJsonAsync("/api/media/shuffle", new { on = false }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsJsonAsync("/api/media/repeat", new { repeat = "off" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Music_commands_and_lookups_refuse_what_is_not_music()
+    {
+        var client = app.CreateClient();
+
+        (await client.PostAsJsonAsync("/api/media/start", new { contextUri = "https://example.com/album" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.PostAsJsonAsync("/api/media/start", new { contextUri = "spotify:track:simsaltwind" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.PostAsJsonAsync("/api/media/start", new { trackUri = "spotify:album:simnightmaps" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.PostAsJsonAsync("/api/media/start", new { contextUri = "spotify:album:nosuchalbum" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.PostAsJsonAsync("/api/media/queue", new { uri = "spotify:album:simnightmaps" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.PostAsJsonAsync("/api/media/queue", new { uri = "spotify:track:nosuchtrack" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.PostAsJsonAsync("/api/media/repeat", new { repeat = "sometimes" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.PostAsJsonAsync("/api/media/repeat", new { repeat = 7 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        (await client.GetAsync("/api/media/collections/spotify%3Aalbum%3Anosuchalbum", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.GetAsync("/api/media/collections/spotify%3Atrack%3Asimsaltwind", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.GetAsync("/api/media/collections/not-a-uri", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.GetAsync($"/api/media/search?q={new string('a', MediaSearchResults.MaxQueryLength + 1)}", Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var nothing = await client.GetFromJsonAsync<JsonElement>("/api/media/search?q=%20", Ct);
+        nothing.GetProperty("tracks").GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_browser_that_cannot_answer_gives_503_with_the_reason()
+    {
+        await using var factory = app.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IMediaLibrary>(new RefusingLibrary())));
+        var client = factory.CreateClient();
+
+        foreach (var path in new[] { "/api/media/library", "/api/media/search?q=x", "/api/media/collections/spotify%3Aalbum%3Aabc" })
+        {
+            var response = await client.GetAsync(path, Ct);
+            response.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable, path);
+            (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("detail").GetString().ShouldBe(RefusingLibrary.Reason);
+        }
+    }
+
+    private sealed class RefusingLibrary : IMediaLibrary
+    {
+        public const string Reason = "Run deploy/spotify-auth.ps1 again to allow browsing.";
+
+        public Task<MediaLibrary> GetLibraryAsync(CancellationToken cancellationToken) => throw new MediaBrowseException(Reason);
+
+        public Task<MediaDetail?> GetCollectionAsync(string uri, CancellationToken cancellationToken) => throw new MediaBrowseException(Reason);
+
+        public Task<MediaSearchResults> SearchAsync(string query, CancellationToken cancellationToken) => throw new MediaBrowseException(Reason);
     }
 
     [Fact]

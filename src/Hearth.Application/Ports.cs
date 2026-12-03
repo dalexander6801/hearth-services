@@ -29,6 +29,57 @@ public interface IMediaProvider
     Task SetVolumeAsync(int volume, CancellationToken cancellationToken);
 
     Task<bool> TransferAsync(string deviceId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Plays an album, playlist, artist or Liked Songs (<paramref name="contextUri"/>) from the top, or
+    /// from <paramref name="trackUri"/> within it; with no context, plays the track alone. When no
+    /// speaker is active it starts on one (<see cref="MediaState.DeviceToStart"/>). False when the
+    /// provider knows the item doesn't exist.
+    /// </summary>
+    Task<bool> StartAsync(string? contextUri, string? trackUri, CancellationToken cancellationToken);
+
+    Task SetShuffleAsync(bool on, CancellationToken cancellationToken);
+
+    Task SetRepeatAsync(RepeatMode repeat, CancellationToken cancellationToken);
+
+    /// <summary>Moves within the playing track; see <see cref="MediaState.NormalizePosition"/>.</summary>
+    Task SeekAsync(int positionMs, CancellationToken cancellationToken);
+
+    /// <summary>Adds a track to the end of the queue. False when the provider knows it doesn't exist.</summary>
+    Task<bool> QueueAsync(string trackUri, CancellationToken cancellationToken);
+}
+
+/// <summary>
+/// What the panel's music browser reads: the account's library, an opened album, playlist or artist,
+/// and search. Answers to requests, not state, so they never reach <see cref="StateStore"/>.
+/// Each throws <see cref="MediaBrowseException"/> when the answer can't be had right now.
+/// </summary>
+public interface IMediaLibrary
+{
+    Task<MediaLibrary> GetLibraryAsync(CancellationToken cancellationToken);
+
+    /// <summary>Null when there is no such album, playlist or artist.</summary>
+    Task<MediaDetail?> GetCollectionAsync(string uri, CancellationToken cancellationToken);
+
+    Task<MediaSearchResults> SearchAsync(string query, CancellationToken cancellationToken);
+}
+
+/// <summary>The music browser can't answer right now; <see cref="Exception.Message"/> says why, in words for the panel.</summary>
+public sealed class MediaBrowseException : Exception
+{
+    public MediaBrowseException()
+    {
+    }
+
+    public MediaBrowseException(string message)
+        : base(message)
+    {
+    }
+
+    public MediaBrowseException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
 }
 
 /// <summary>

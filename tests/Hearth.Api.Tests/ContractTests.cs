@@ -32,6 +32,39 @@ public sealed class ContractTests(HearthApp app) : IClassFixture<HearthApp>
         Paths(map).ShouldBe(["available", "center", "center.lat", "center.lon"], ignoreOrder: false);
     }
 
+    [Fact]
+    public async Task Music_browser_answers_have_exactly_the_fields_types_ts_describes()
+    {
+        var client = app.CreateClient();
+
+        var library = await client.GetFromJsonAsync<JsonElement>("/api/media/library", Ct);
+        Paths(library).ShouldBe([
+            "playlists", .. Item("playlists[]"),
+            "albums", .. Item("albums[]"),
+            "recent", .. Item("recent[]"),
+        ], ignoreOrder: false);
+
+        var album = library.GetProperty("albums")[0].GetProperty("uri").GetString()!;
+        var detail = await client.GetFromJsonAsync<JsonElement>($"/api/media/collections/{Uri.EscapeDataString(album)}", Ct);
+        Paths(detail).ShouldBe(["item", .. Item("item"), "items", .. Item("items[]"), "note"], ignoreOrder: false);
+
+        // A query that finds one of each kind.
+        var found = await client.GetFromJsonAsync<JsonElement>("/api/media/search?q=north", Ct);
+        Paths(found).ShouldBe([
+            "tracks", .. Item("tracks[]"),
+            "albums", .. Item("albums[]"),
+            "artists", .. Item("artists[]"),
+            "playlists", .. Item("playlists[]"),
+        ], ignoreOrder: false);
+        found.GetProperty("albums")[0].GetProperty("kind").GetString().ShouldBe("album");
+    }
+
+    /// <summary>The fields of a MediaItem under <paramref name="prefix"/>.</summary>
+    private static IEnumerable<string> Item(string prefix) =>
+        ItemFields.Select(field => $"{prefix}.{field}");
+
+    private static readonly string[] ItemFields = ["uri", "kind", "title", "subtitle", "artUrl", "durationMs", "contextUri"];
+
     /// <summary>Every property path, in document order; <c>[]</c> stands for the first element of an array.</summary>
     private static List<string> Paths(JsonElement element, string prefix = "")
     {
@@ -69,10 +102,10 @@ public sealed class ContractTests(HearthApp app) : IClassFixture<HearthApp>
         "plugs.plugs[].id", "plugs.plugs[].name", "plugs.plugs[].on", "plugs.plugs[].watts",
 
         "media", "media.isPlaying", "media.track",
-        "media.track.title", "media.track.artist", "media.track.album", "media.track.artUrl", "media.track.durationMs",
+        "media.track.title", "media.track.artist", "media.track.album", "media.track.artUrl", "media.track.durationMs", "media.track.uri",
         "media.progressMs", "media.progressAt", "media.volume", "media.shuffle", "media.repeat", "media.devices",
         "media.devices[].id", "media.devices[].name", "media.devices[].kind", "media.devices[].active",
-        "media.disallowed",
+        "media.disallowed", "media.contextUri",
 
         "bluetooth", "bluetooth.available", "bluetooth.scanning", "bluetooth.devices",
         "bluetooth.devices[].id", "bluetooth.devices[].name", "bluetooth.devices[].paired", "bluetooth.devices[].connected", "bluetooth.devices[].busy", "bluetooth.devices[].problem",

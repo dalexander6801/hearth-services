@@ -1,0 +1,32 @@
+{
+  "href": "https://api.spotify.com/v1/me/albums?offset=0&limit=50",
+  "limit": 50,
+  "next": null,
+  "offset": 0,
+  "previous": null,
+  "total": 1,
+  "items": [
+    {
+      "added_at": "2026-11-01T10:00:00Z",
+      "album": {
+        "album_type": "album",
+        "total_tracks": 2,
+        "id": "x00000000000000000a001",
+        "images": [
+          { "url": "https://i.scdn.co/image/example-album-640", "height": 640, "width": 640 },
+          { "url": "https://i.scdn.co/image/example-album-300", "height": 300, "width": 300 },
+          { "url": "https://i.scdn.co/image/example-album-64", "height": 64, "width": 64 }
+        ],
+        "name": "Example Album",
+        "release_date": "2025-03-01",
+        "type": "album",
+        "uri": "spotify:album:x00000000000000000a001",
+        "artists": [
+          { "id": "x00000000000000000r001", "name": "Example Artist", "type": "artist", "uri": "spotify:artist:x00000000000000000r001" },
+          { "id": "x00000000000000000r002", "name": "Second Artist", "type": "artist", "uri": "spotify:artist:x00000000000000000r002" }
+        ],
+        "tracks": { "href": "https://api.spotify.com/v1/albums/x00000000000000000a001/tracks", "total": 2, "items": [] }
+      }
+    }
+  ]
+}

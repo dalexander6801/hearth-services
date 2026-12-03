@@ -119,13 +119,15 @@ public enum RepeatMode { Off, All, One }
 
 public enum MediaAction { Play, Pause, Next, Previous }
 
-public sealed record Track(string Title, string Artist, string Album, string? ArtUrl, int DurationMs);
+/// <param name="Uri">The track's <c>spotify:track:…</c> (or episode) URI, so the browser can mark what is playing; null when unknown.</param>
+public sealed record Track(string Title, string Artist, string Album, string? ArtUrl, int DurationMs, string? Uri = null);
 
 public sealed record MediaDevice(string Id, string Name, MediaDeviceKind Kind, bool Active);
 
 /// <param name="ProgressMs">Position when <paramref name="ProgressAt"/> was sampled; clients advance it locally.</param>
 /// <param name="Volume">0 to 100.</param>
 /// <param name="Disallowed">Controls the player will not take right now (no going back within a podcast, for one).</param>
+/// <param name="ContextUri">The album, playlist or artist playing, as a <see cref="MediaItem.Uri"/>; null when a track plays on its own or nothing does.</param>
 public sealed record MediaState(
     bool IsPlaying,
     Track? Track,
@@ -135,11 +137,31 @@ public sealed record MediaState(
     bool Shuffle,
     RepeatMode Repeat,
     IReadOnlyList<MediaDevice> Devices,
-    IReadOnlyList<MediaAction> Disallowed)
+    IReadOnlyList<MediaAction> Disallowed,
+    string? ContextUri = null)
 {
     public const int MaxVolume = 100;
 
+    /// <summary>The name the panel's own Spotify Connect speaker (go-librespot on the Pi) shows under, unless configured otherwise.</summary>
+    public const string PanelDeviceName = "Hearth panel";
+
     public static int NormalizeVolume(int volume) => Math.Clamp(volume, 0, MaxVolume);
+
+    /// <summary>A position the player can seek to: within <paramref name="track"/>, or 0 with no track.</summary>
+    public static int NormalizePosition(int positionMs, Track? track) => Math.Clamp(positionMs, 0, track?.DurationMs ?? 0);
+
+    /// <summary>
+    /// Where to start playing when no speaker is active: the one that played last, if it is still
+    /// listed; otherwise the panel's own speaker; otherwise the first one listed. Null when there are none.
+    /// </summary>
+    public static MediaDevice? DeviceToStart(IReadOnlyList<MediaDevice> devices, string? lastDeviceId, string? panelDeviceName)
+    {
+        ArgumentNullException.ThrowIfNull(devices);
+        return devices.FirstOrDefault(d => d.Active)
+            ?? devices.FirstOrDefault(d => d.Id == lastDeviceId)
+            ?? devices.FirstOrDefault(d => string.Equals(d.Name, panelDeviceName, StringComparison.OrdinalIgnoreCase))
+            ?? (devices.Count > 0 ? devices[0] : null);
+    }
 
     /// <summary>Where playback is at <paramref name="now"/>, given the last sampled position: it advances only while playing, within the track.</summary>
     public int PositionAt(DateTimeOffset now)
@@ -151,6 +173,75 @@ public sealed record MediaState(
 
         return (int)Math.Clamp(ProgressMs + (long)(now - ProgressAt).TotalMilliseconds, 0, Track.DurationMs);
     }
+}
+
+// The music browser. These are answers to GET requests (/api/media/library, /collections/{uri},
+// /search), not part of HomeState: the panel asks for them when it opens a list.
+
+public enum MediaItemKind { Track, Album, Artist, Playlist }
+
+/// <summary>One thing the browser lists: a track, album, artist or playlist (Liked Songs counts as a playlist).</summary>
+/// <param name="Uri">Spotify's URI, such as <c>spotify:album:…</c>; Liked Songs is <see cref="LikedSongsUri"/>.</param>
+/// <param name="Subtitle">The artists of a track or album, the number of songs in a playlist, or "Artist".</param>
+/// <param name="ArtUrl">A small (about 300 px) picture, when there is one.</param>
+/// <param name="DurationMs">Tracks only.</param>
+/// <param name="ContextUri">Tracks only: the album or playlist that plays on from it when it is chosen; null plays it alone.</param>
+public sealed record MediaItem(string Uri, MediaItemKind Kind, string Title, string Subtitle, string? ArtUrl, int? DurationMs, string? ContextUri)
+{
+    /// <summary>The account's Liked Songs. Spotify gives it no context URI it reliably plays, so it plays as a list of tracks.</summary>
+    public const string LikedSongsUri = "spotify:collection:tracks";
+
+    /// <summary>The kind a URI names, or null for anything that isn't a Spotify track, album, artist, playlist or Liked Songs.</summary>
+    public static MediaItemKind? KindOf(string? uri)
+    {
+        if (uri == LikedSongsUri)
+        {
+            return MediaItemKind.Playlist;
+        }
+
+        var parts = uri?.Split(':');
+        if (parts is not ["spotify", var kind, var id] || id.Length is 0 or > 64 || !id.All(char.IsAsciiLetterOrDigit))
+        {
+            return null;
+        }
+
+        return kind switch
+        {
+            "track" => MediaItemKind.Track,
+            "album" => MediaItemKind.Album,
+            "artist" => MediaItemKind.Artist,
+            "playlist" => MediaItemKind.Playlist,
+            _ => null,
+        };
+    }
+}
+
+/// <param name="Playlists">Liked Songs first, then the account's playlists.</param>
+/// <param name="Recent">Recently played tracks, newest first, each once.</param>
+public sealed record MediaLibrary(IReadOnlyList<MediaItem> Playlists, IReadOnlyList<MediaItem> Albums, IReadOnlyList<MediaItem> Recent);
+
+/// <summary>An opened album, playlist or artist.</summary>
+/// <param name="Item">The album, playlist or artist itself.</param>
+/// <param name="Items">The tracks of an album or playlist, in order; the albums of an artist.</param>
+/// <param name="Note">Why the list is shorter than it should be, in words for the panel; it still plays in full.</param>
+public sealed record MediaDetail(MediaItem Item, IReadOnlyList<MediaItem> Items, string? Note)
+{
+    /// <summary>
+    /// Since February 2026 Spotify lists a playlist's songs to a Development-mode app only when the
+    /// account owns or collaborates on it. Playing it still works.
+    /// </summary>
+    public const string NotOwnedNote = "Spotify only lists the songs of playlists you made or collaborate on. Play starts it from the top.";
+}
+
+/// <summary>Search results, up to <see cref="PerKind"/> of each kind.</summary>
+public sealed record MediaSearchResults(IReadOnlyList<MediaItem> Tracks, IReadOnlyList<MediaItem> Albums, IReadOnlyList<MediaItem> Artists, IReadOnlyList<MediaItem> Playlists)
+{
+    /// <summary>Spotify's own cap for a Development-mode app since February 2026.</summary>
+    public const int PerKind = 10;
+
+    public const int MaxQueryLength = 100;
+
+    public static MediaSearchResults Empty { get; } = new([], [], [], []);
 }
 
 // Bluetooth: the speakers the panel itself plays through. The Pi is a Spotify Connect device of its

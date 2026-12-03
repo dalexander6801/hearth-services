@@ -59,7 +59,19 @@ public class SpotifyTests
         media.Repeat.ShouldBe(RepeatMode.Off);
         media.Devices.Single(d => d.Active).Name.ShouldBe("Desk PC");
         media.Disallowed.ShouldBe([MediaAction.Play]);
+        media.Track.Uri.ShouldStartWith("spotify:track:");
+        media.ContextUri.ShouldBe("spotify:playlist:x000000000000000000004");
     }
+
+    [Theory]
+    [InlineData("spotify:album:abc123", "spotify:album:abc123")]
+    [InlineData("spotify:playlist:abc123", "spotify:playlist:abc123")]
+    [InlineData("spotify:artist:abc123", "spotify:artist:abc123")]
+    [InlineData("spotify:user:someone:collection", MediaItem.LikedSongsUri)]
+    [InlineData("spotify:show:abc123", null)]
+    [InlineData(null, null)]
+    public void The_players_context_is_named_as_the_browser_names_it(string? context, string? expected) =>
+        SpotifyMapper.ToContextUri(context).ShouldBe(expected);
 
     [Fact]
     public void A_podcast_episode_shows_its_show_in_place_of_the_artist()

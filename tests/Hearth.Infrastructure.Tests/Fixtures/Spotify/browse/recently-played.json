@@ -1,0 +1,65 @@
+{
+  "href": "https://api.spotify.com/v1/me/player/recently-played?limit=50",
+  "limit": 50,
+  "next": null,
+  "cursors": { "after": "1796165637727", "before": "1796160000000" },
+  "items": [
+    {
+      "track": {
+        "album": {
+          "id": "x00000000000000000a001",
+          "images": [
+            { "url": "https://i.scdn.co/image/example-album-640", "height": 640, "width": 640 },
+            { "url": "https://i.scdn.co/image/example-album-300", "height": 300, "width": 300 }
+          ],
+          "name": "Example Album",
+          "uri": "spotify:album:x00000000000000000a001"
+        },
+        "artists": [{ "name": "Example Artist", "uri": "spotify:artist:x00000000000000000r001" }],
+        "duration_ms": 201000,
+        "id": "x00000000000000000t001",
+        "name": "First Song",
+        "type": "track",
+        "uri": "spotify:track:x00000000000000000t001"
+      },
+      "played_at": "2026-12-01T21:10:00.000Z",
+      "context": { "type": "playlist", "uri": "spotify:playlist:x00000000000000000p001" }
+    },
+    {
+      "track": {
+        "album": { "images": [], "name": "Example Album", "uri": "spotify:album:x00000000000000000a001" },
+        "artists": [{ "name": "Example Artist" }],
+        "duration_ms": 201000,
+        "name": "First Song",
+        "type": "track",
+        "uri": "spotify:track:x00000000000000000t001"
+      },
+      "played_at": "2026-12-01T21:00:00.000Z",
+      "context": null
+    },
+    {
+      "track": {
+        "album": { "images": [], "name": "Example Album", "uri": "spotify:album:x00000000000000000a001" },
+        "artists": [{ "name": "Example Artist" }],
+        "duration_ms": 187000,
+        "name": "Second Song",
+        "type": "track",
+        "uri": "spotify:track:x00000000000000000t002"
+      },
+      "played_at": "2026-12-01T20:55:00.000Z",
+      "context": { "type": "artist", "uri": "spotify:artist:x00000000000000000r001" }
+    },
+    {
+      "track": {
+        "album": { "images": [], "name": "Example Album", "uri": "spotify:album:x00000000000000000a001" },
+        "artists": [{ "name": "Example Artist" }],
+        "duration_ms": 1000,
+        "name": "A local file",
+        "type": "track",
+        "uri": "spotify:local:Example+Artist:Example+Album:A+local+file:1"
+      },
+      "played_at": "2026-12-01T20:50:00.000Z",
+      "context": null
+    }
+  ]
+}

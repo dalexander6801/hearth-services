@@ -28,6 +28,13 @@ public sealed class SpotifyOptions
     /// </summary>
     public string? TokenFile { get; set; }
 
+    /// <summary>
+    /// The name of the panel's own Spotify Connect speaker (go-librespot on the Pi, set up by
+    /// deploy/pi/provision.sh). Music chosen on the panel while no speaker is active starts there
+    /// when the speaker that played last is gone.
+    /// </summary>
+    public string PanelDeviceName { get; set; } = Domain.MediaState.PanelDeviceName;
+
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ClientId) && !string.IsNullOrWhiteSpace(RefreshToken);
 
     internal string TokenFilePath => string.IsNullOrWhiteSpace(TokenFile)
@@ -72,6 +79,13 @@ public sealed partial class SpotifyTokens(
     private string? _accessToken;
     private DateTimeOffset _expiresAt;
     private string? _refreshToken;
+    private volatile string? _grantedScopes;
+
+    /// <summary>
+    /// The scopes the sign-in was approved with, space-separated, as Spotify last listed them with an
+    /// access token; null before the first refresh. A refresh token keeps the scopes it was approved with.
+    /// </summary>
+    public string? GrantedScopes => _grantedScopes;
 
     public async Task<string> GetAsync(CancellationToken cancellationToken)
     {
@@ -211,6 +225,7 @@ public sealed partial class SpotifyTokens(
         var tokens = await response.Content.ReadFromJsonAsync<TokenResponse>(CancellationToken.None)
             ?? throw new JsonException("Empty token response.");
         _accessToken = tokens.AccessToken ?? throw new JsonException("No access token in the response.");
+        _grantedScopes = tokens.Scope ?? _grantedScopes;
         // Refresh a minute early, so a request never goes out with a token about to lapse.
         _expiresAt = time.GetUtcNow().AddSeconds(Math.Max(60, tokens.ExpiresIn) - 60);
 
@@ -250,5 +265,6 @@ public sealed partial class SpotifyTokens(
         [property: JsonPropertyName("access_token")] string? AccessToken,
         [property: JsonPropertyName("expires_in")] int ExpiresIn,
         [property: JsonPropertyName("refresh_token")] string? RefreshToken,
+        [property: JsonPropertyName("scope")] string? Scope,
         [property: JsonPropertyName("error")] string? Error);
 }
