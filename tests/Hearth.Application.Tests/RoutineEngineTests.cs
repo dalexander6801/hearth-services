@@ -136,6 +136,8 @@ public class RoutineEngineTests
             return Task.FromResult(true);
         }
 
+        public Task<bool> SetLightAsync(string lightId, LightCommand command, CancellationToken cancellationToken) => Task.FromResult(true);
+
         Task ILightingProvider.SetAllAsync(bool on, CancellationToken cancellationToken)
         {
             if (LightsFailure is { } failure)

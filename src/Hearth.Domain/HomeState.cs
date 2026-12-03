@@ -43,8 +43,36 @@ public sealed record LightScene(string Id, string Name);
 
 /// <param name="Brightness">0 to 100.</param>
 /// <param name="ColorTempK">Kelvin, when the light is in white mode.</param>
-/// <param name="Color"><c>#rrggbb</c>, when the light is in colour mode.</param>
-public sealed record Light(string Id, string Name, bool On, int Brightness, int? ColorTempK, string? Color);
+/// <param name="Color"><c>#rrggbb</c> at full brightness, when the light is in colour mode.</param>
+/// <param name="SupportsColor">The light takes any colour.</param>
+/// <param name="SupportsColorTemp">The light takes a white colour temperature.</param>
+public sealed record Light(
+    string Id,
+    string Name,
+    bool On,
+    int Brightness,
+    int? ColorTempK,
+    string? Color,
+    bool SupportsColor,
+    bool SupportsColorTemp)
+{
+    /// <summary>Warmest white the panel offers: candlelight.</summary>
+    public const int MinColorTempK = 2000;
+
+    /// <summary>Coolest white the panel offers: daylight.</summary>
+    public const int MaxColorTempK = 6500;
+
+    public static int NormalizeColorTemp(int kelvin) => Math.Clamp(kelvin, MinColorTempK, MaxColorTempK);
+
+    /// <summary>A colour as <c>#rrggbb</c> in lower case, or null when <paramref name="text"/> is not one.</summary>
+    public static string? NormalizeColor(string? text)
+    {
+        var hex = text?.Trim();
+        return hex is { Length: 7 } && hex[0] == '#' && hex.Skip(1).All(char.IsAsciiHexDigit)
+            ? hex.ToLowerInvariant()
+            : null;
+    }
+}
 
 /// <param name="Brightness">0 to 100, the average of the lights that are on.</param>
 public sealed record Room(
@@ -60,9 +88,11 @@ public sealed record LightsState(IReadOnlyList<Room> Rooms);
 
 /// <summary>
 /// Any subset; fields left null are not changed. <c>On = false</c> turns the room off and ignores the
-/// other fields. A brightness with a scene recalls the scene at that brightness.
+/// other fields. A brightness with a scene recalls the scene at that brightness. A colour or colour
+/// temperature applies to every light in the room that can show it, and turns the room on; a colour
+/// wins over a temperature. Colours are <c>#rrggbb</c> (<see cref="Light.NormalizeColor"/>).
 /// </summary>
-public sealed record RoomCommand(bool? On = null, int? Brightness = null, string? SceneId = null)
+public sealed record RoomCommand(bool? On = null, int? Brightness = null, string? SceneId = null, int? ColorTempK = null, string? Color = null)
 {
     public const int MinBrightness = 1;
     public const int MaxBrightness = 100;
@@ -70,6 +100,12 @@ public sealed record RoomCommand(bool? On = null, int? Brightness = null, string
     /// <summary>A room brightness the lights can show: 0 would mean off, which is <see cref="On"/>'s job.</summary>
     public static int NormalizeBrightness(int brightness) => Math.Clamp(brightness, MinBrightness, MaxBrightness);
 }
+
+/// <summary>
+/// One light. Any subset; fields left null are not changed. <c>On = false</c> turns it off and ignores
+/// the rest; a brightness, colour or colour temperature turns it on. A colour wins over a temperature.
+/// </summary>
+public sealed record LightCommand(bool? On = null, int? Brightness = null, int? ColorTempK = null, string? Color = null);
 
 public sealed record Plug(string Id, string Name, bool On, double? Watts);
 

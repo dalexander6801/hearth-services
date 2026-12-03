@@ -134,25 +134,64 @@ internal sealed class HueResources
     public static JsonObject? GroupedLightCommand(RoomCommand command, bool roomOn)
     {
         ArgumentNullException.ThrowIfNull(command);
-        var body = new JsonObject();
         if (command.On is false)
         {
-            body["on"] = new JsonObject { ["on"] = false };
+            return Off();
         }
-        else if (command.Brightness is { } brightness)
-        {
-            body["dimming"] = new JsonObject { ["brightness"] = RoomCommand.NormalizeBrightness(brightness) };
-            if (!roomOn)
-            {
-                body["on"] = new JsonObject { ["on"] = true };
-            }
-        }
-        else if (command.On is true)
+
+        var body = Adjustments(command.Brightness, command.ColorTempK, command.Color);
+        if (command.On is true || (body.Count > 0 && !roomOn))
         {
             body["on"] = new JsonObject { ["on"] = true };
         }
 
         return body.Count > 0 ? body : null;
+    }
+
+    /// <summary>
+    /// The body of a <c>PUT /resource/light/{id}</c>, or null when there is nothing to send. Unlike a room,
+    /// one light comes on with any change: touching its colour means wanting to see it.
+    /// </summary>
+    public static JsonObject? LightCommandBody(LightCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        if (command.On is false)
+        {
+            return Off();
+        }
+
+        var body = Adjustments(command.Brightness, command.ColorTempK, command.Color);
+        if (command.On is true || body.Count > 0)
+        {
+            body["on"] = new JsonObject { ["on"] = true };
+        }
+
+        return body.Count > 0 ? body : null;
+    }
+
+    public bool HasLight(string lightId) => _byType["light"].ContainsKey(lightId);
+
+    private static JsonObject Off() => new() { ["on"] = new JsonObject { ["on"] = false } };
+
+    /// <summary>Brightness, and a colour or (failing that) a colour temperature. A colour that isn't <c>#rrggbb</c> is ignored.</summary>
+    private static JsonObject Adjustments(int? brightness, int? kelvin, string? color)
+    {
+        var body = new JsonObject();
+        if (brightness is { } level)
+        {
+            body["dimming"] = new JsonObject { ["brightness"] = RoomCommand.NormalizeBrightness(level) };
+        }
+
+        if (Light.NormalizeColor(color) is { } hex)
+        {
+            body["color"] = HueColor.ColorBody(hex);
+        }
+        else if (kelvin is { } k)
+        {
+            body["color_temperature"] = HueColor.TemperatureBody(k);
+        }
+
+        return body;
     }
 
     public LightsState ToLightsState()
@@ -200,17 +239,24 @@ internal sealed class HueResources
     private static Light ToLight(JsonObject light)
     {
         // Mirek is only meaningful while the light is in white mode; in colour mode the bridge reports null.
-        var mirek = light["color_temperature"]?["mirek"]?.GetValueKind() == System.Text.Json.JsonValueKind.Number
-            ? light["color_temperature"]!["mirek"]!.GetValue<double>()
-            : (double?)null;
+        // mirek_valid says which of the two the light is showing; older firmware leaves it out.
+        var mirek = Number(light["color_temperature"]?["mirek"]);
+        var white = mirek is > 0 && light["color_temperature"]?["mirek_valid"]?.GetValue<bool>() != false;
+        var x = Number(light["color"]?["xy"]?["x"]);
+        var y = Number(light["color"]?["xy"]?["y"]);
         return new Light(
             Text(light, "id")!,
             Text(light, "metadata", "name") ?? "Light",
             light["on"]?["on"]?.GetValue<bool>() ?? false,
             (int)Math.Round(light["dimming"]?["brightness"]?.GetValue<double>() ?? 0),
-            mirek is > 0 ? (int)Math.Round(1_000_000 / mirek.Value) : null,
-            null);
+            white ? HueColor.ToKelvin(mirek!.Value) : null,
+            !white && x is { } cx && y is { } cy ? HueColor.ToHex(cx, cy) : null,
+            light["color"] is JsonObject,
+            light["color_temperature"] is JsonObject);
     }
+
+    private static double? Number(JsonNode? node) =>
+        node?.GetValueKind() == System.Text.Json.JsonValueKind.Number ? node.GetValue<double>() : null;
 
     /// <summary>
     /// Updates carry only what changed, nested one or two levels deep (e.g. <c>{"on":{"on":true}}</c>), though the

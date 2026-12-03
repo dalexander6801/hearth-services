@@ -10,6 +10,8 @@ public interface ILightingProvider
 {
     Task<bool> SetRoomAsync(string roomId, RoomCommand command, CancellationToken cancellationToken);
 
+    Task<bool> SetLightAsync(string lightId, LightCommand command, CancellationToken cancellationToken);
+
     Task SetAllAsync(bool on, CancellationToken cancellationToken);
 }
 

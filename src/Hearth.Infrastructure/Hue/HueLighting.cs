@@ -134,6 +134,25 @@ public sealed partial class HueLighting(
         return true;
     }
 
+    public async Task<bool> SetLightAsync(string lightId, LightCommand command, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        lock (_gate)
+        {
+            if (!_resources.HasLight(lightId))
+            {
+                return false;
+            }
+        }
+
+        if (HueResources.LightCommandBody(command) is { } body)
+        {
+            await PutAsync($"light/{lightId}", body, cancellationToken);
+        }
+
+        return true;
+    }
+
     public async Task SetAllAsync(bool on, CancellationToken cancellationToken)
     {
         string? home;

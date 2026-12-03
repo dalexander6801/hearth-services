@@ -61,6 +61,7 @@ public sealed class ContractTests(HearthApp app) : IClassFixture<HearthApp>
         "lights", "lights.rooms",
         "lights.rooms[].id", "lights.rooms[].name", "lights.rooms[].on", "lights.rooms[].brightness", "lights.rooms[].activeSceneId", "lights.rooms[].lights",
         "lights.rooms[].lights[].id", "lights.rooms[].lights[].name", "lights.rooms[].lights[].on", "lights.rooms[].lights[].brightness", "lights.rooms[].lights[].colorTempK", "lights.rooms[].lights[].color",
+        "lights.rooms[].lights[].supportsColor", "lights.rooms[].lights[].supportsColorTemp",
         "lights.rooms[].scenes",
         "lights.rooms[].scenes[].id", "lights.rooms[].scenes[].name",
 

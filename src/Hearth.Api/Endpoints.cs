@@ -30,7 +30,10 @@ public static class Endpoints
         api.MapGet("/state", (StateStore store) => store.Current);
 
         api.MapPost("/lights/rooms/{id}", async (string id, RoomCommand command, ILightingProvider lighting, CancellationToken ct) =>
-            Found(await lighting.SetRoomAsync(id, command, ct)));
+            !IsColorOrNull(command.Color) ? NotAColor() : Found(await lighting.SetRoomAsync(id, command, ct)));
+
+        api.MapPost("/lights/{id}", async (string id, LightCommand command, ILightingProvider lighting, CancellationToken ct) =>
+            !IsColorOrNull(command.Color) ? NotAColor() : Found(await lighting.SetLightAsync(id, command, ct)));
 
         api.MapPost("/lights/all", async (OnRequest request, ILightingProvider lighting, CancellationToken ct) =>
         {
@@ -119,4 +122,9 @@ public static class Endpoints
     }
 
     private static IResult Found(bool found) => found ? Results.NoContent() : Results.NotFound();
+
+    private static bool IsColorOrNull(string? color) => color is null || Light.NormalizeColor(color) is not null;
+
+    private static IResult NotAColor() =>
+        Results.Problem("color must be #rrggbb.", statusCode: StatusCodes.Status400BadRequest);
 }

@@ -47,6 +47,52 @@ public sealed class SimulatedLighting(StateStore store, IntegrationRegistry inte
         return Task.FromResult(found);
     }
 
+    public Task<bool> SetLightAsync(string lightId, LightCommand command, CancellationToken cancellationToken)
+    {
+        var found = false;
+        store.Update(state =>
+        {
+            var rooms = state.Lights.Rooms.Select(room =>
+            {
+                if (room.Lights.All(l => l.Id != lightId))
+                {
+                    return room;
+                }
+
+                found = true;
+                return Summarize(room with { Lights = [.. room.Lights.Select(l => l.Id == lightId ? Apply(l, command) : l)] }, room.ActiveSceneId);
+            }).ToList();
+            return found ? state with { Lights = new LightsState(rooms) } : state;
+        });
+        return Task.FromResult(found);
+    }
+
+    /// <summary>What a Hue light does with a command: off wins; any other change turns it on.</summary>
+    internal static Light Apply(Light light, LightCommand command)
+    {
+        if (command.On is false)
+        {
+            return light with { On = false };
+        }
+
+        var next = light with { On = true };
+        if (command.Brightness is { } brightness)
+        {
+            next = next with { Brightness = RoomCommand.NormalizeBrightness(brightness) };
+        }
+
+        if (Light.NormalizeColor(command.Color) is { } color && light.SupportsColor)
+        {
+            next = next with { Color = color, ColorTempK = null };
+        }
+        else if (command.ColorTempK is { } kelvin && light.SupportsColorTemp)
+        {
+            next = next with { ColorTempK = Light.NormalizeColorTemp(kelvin), Color = null };
+        }
+
+        return next;
+    }
+
     public Task SetAllAsync(bool on, CancellationToken cancellationToken)
     {
         store.Update(state => state with
@@ -77,10 +123,11 @@ public sealed class SimulatedLighting(StateStore store, IntegrationRegistry inte
             lights = [.. lights.Select(l => l with { On = true, Brightness = level, ColorTempK = preset.Kelvin, Color = null })];
             sceneId = wanted;
         }
-        else if (command.Brightness is { } brightness)
+        else if (command.Brightness is not null || command.ColorTempK is not null || Light.NormalizeColor(command.Color) is not null)
         {
-            var level = RoomCommand.NormalizeBrightness(brightness);
-            lights = [.. lights.Select(l => l with { On = true, Brightness = level })];
+            // Like a Hue room: the change reaches every light, and leaves whatever scene was showing.
+            var change = new LightCommand(null, command.Brightness, command.ColorTempK, command.Color);
+            lights = [.. lights.Select(l => Apply(l, change))];
             sceneId = null;
         }
         else if (command.On is true)
@@ -88,11 +135,16 @@ public sealed class SimulatedLighting(StateStore store, IntegrationRegistry inte
             lights = [.. lights.Select(l => l with { On = true })];
         }
 
-        var lit = lights.Where(l => l.On).ToList();
+        return Summarize(room with { Lights = lights }, sceneId);
+    }
+
+    /// <summary>The room's on and brightness from its lights, as the bridge reports a room.</summary>
+    private static Room Summarize(Room room, string? sceneId)
+    {
+        var lit = room.Lights.Where(l => l.On).ToList();
         return room with
         {
-            Lights = lights,
-            ActiveSceneId = sceneId,
+            ActiveSceneId = lit.Count > 0 ? sceneId : null,
             On = lit.Count > 0,
             Brightness = lit.Count > 0 ? (int)Math.Round(lit.Average(l => l.Brightness)) : room.Brightness,
         };
@@ -112,7 +164,8 @@ public sealed class SimulatedLighting(StateStore store, IntegrationRegistry inte
     {
         var scenes = ScenePresets.Select(p => new LightScene($"{id}:{p.Id}", p.Name)).ToList();
         var lights = lightNames
-            .Select((lightName, index) => new Light($"{id}-{index + 1}", lightName, false, 80, 2700, null))
+            // The porch has a plain white bulb; everything else takes colours, as most Hue bulbs do.
+            .Select((lightName, index) => new Light($"{id}-{index + 1}", lightName, false, 80, 2700, null, id != "porch", true))
             .ToList();
         var room = new Room(id, name, false, 80, null, lights, scenes);
         return activeScene is null ? room : Apply(room, new RoomCommand(SceneId: $"{id}:{activeScene}"));

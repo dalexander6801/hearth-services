@@ -99,6 +99,25 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
     }
 
     [Fact]
+    public async Task One_light_takes_a_colour_and_a_bad_colour_is_refused()
+    {
+        var client = app.CreateClient();
+
+        (await client.PostAsJsonAsync("/api/lights/office-1", new { color = "#FF0000" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsJsonAsync("/api/lights/office-2", new { colorTempK = 6500 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsJsonAsync("/api/lights/no-such-light", new { on = true }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.PostAsJsonAsync("/api/lights/office-1", new { color = "red" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.PostAsJsonAsync("/api/lights/rooms/office", new { color = "#12345" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        var office = (await StateAsync(client)).GetProperty("lights").GetProperty("rooms").EnumerateArray()
+            .Single(r => r.GetProperty("id").GetString() == "office").GetProperty("lights");
+        office[0].GetProperty("on").GetBoolean().ShouldBeTrue();
+        office[0].GetProperty("color").GetString().ShouldBe("#ff0000");
+        office[1].GetProperty("colorTempK").GetInt32().ShouldBe(6500);
+        office[1].GetProperty("color").ValueKind.ShouldBe(System.Text.Json.JsonValueKind.Null);
+    }
+
+    [Fact]
     public async Task A_command_missing_its_value_is_refused_and_changes_nothing()
     {
         var client = app.CreateClient();
@@ -164,6 +183,8 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         public TaskCompletionSource<bool> Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public Task<bool> SetRoomAsync(string roomId, RoomCommand command, CancellationToken cancellationToken) => Task.FromResult(true);
+
+        public Task<bool> SetLightAsync(string lightId, LightCommand command, CancellationToken cancellationToken) => Task.FromResult(true);
 
         public async Task SetAllAsync(bool on, CancellationToken cancellationToken)
         {
