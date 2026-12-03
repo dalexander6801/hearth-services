@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace Hearth.Infrastructure.Simulated;
 
-/// <summary>Made-up calendar entries and a front-door event, so those cards have something to show.</summary>
+/// <summary>Made-up calendar entries, so that card has something to show.</summary>
 public sealed class SimulatedHousehold(StateStore store, IntegrationRegistry integrations, HomeClock clock) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken)
@@ -22,10 +22,8 @@ public sealed class SimulatedHousehold(StateStore store, IntegrationRegistry int
                 Event("4", "Dinner with Sam", midnight.AddHours(18.5), 90, "Home"),
                 Event("5", "Team standup", midnight.AddDays(1).AddHours(9), 30, null),
             ]),
-            Door = new DoorState(DoorEventKind.Person, clock.UtcNow.AddMinutes(-12), null),
         });
         integrations.Report(Integrations.Calendar, IntegrationStatus.Simulated, "No calendar connected");
-        integrations.Report(Integrations.Ring, IntegrationStatus.Simulated, "Needs Home Assistant");
         return Task.CompletedTask;
     }
 

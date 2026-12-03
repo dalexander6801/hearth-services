@@ -18,7 +18,8 @@ services:
     env_file:
       - path: /opt/hearth/.env
         required: false
-    # Host networking so the API can reach the Hue bridge and other LAN devices directly.
+    # Host networking so the API can reach the Hue bridge and other LAN devices directly, and Home
+    # Assistant at 127.0.0.1:8123 (the default HomeAssistant__Url).
     network_mode: host
     volumes:
       - /opt/hearth/data:/data
@@ -52,4 +53,29 @@ services:
     security_opt:
       - no-new-privileges:true
     mem_limit: 128m
+    logging: *logging
+
+  # Home Assistant, only as the way in to the Tuya (Smart Life) plugs and the Ring doorbell: both are
+  # signed in to inside Home Assistant once, and the API talks to it with a long-lived token
+  # (HomeAssistant__Token; the steps are in deploy/.env.example). Its own UI is never on the panel.
+  #
+  # Host networking, so it listens on port 8123 on the LAN as well: that is where you set it up
+  # (http://<pi>:8123). Anyone on the LAN can reach its sign-in page, so give its account a strong
+  # password; nothing forwards the port to the internet.
+  #
+  # `docker compose up -d` (deploy.ps1) fetches the image the first time only. To update Home Assistant:
+  #   docker compose pull homeassistant && docker compose up -d homeassistant
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      # Its configuration, accounts and the Tuya and Ring sign-ins. provision.sh creates the folder.
+      - /opt/hearth/homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+    # Not privileged: Tuya and Ring are cloud integrations, so it needs no USB or Bluetooth devices.
+    security_opt:
+      - no-new-privileges:true
+    # Idles at 300 to 500 MB with a few integrations; Ring's camera stills run ffmpeg on top of that.
+    mem_limit: 1536m
     logging: *logging

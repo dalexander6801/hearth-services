@@ -115,6 +115,20 @@ public static class Endpoints
             return Results.File(tile.Png, "image/png");
         }).RequireRateLimiting(TileRationing.Policy);
 
+        // The door card's picture (DoorState.SnapshotUrl). It comes through here so Home Assistant's token stays on the server.
+        app.MapGet(DoorSnapshot.Path, async (IDoorCamera camera, HttpContext context, CancellationToken ct) =>
+        {
+            if (await camera.SnapshotAsync(ct) is not { } image)
+            {
+                return Results.NotFound();
+            }
+
+            // The address changes with the picture; a minute's reuse keeps a re-render from asking again.
+            context.Response.Headers.CacheControl = "private, max-age=60";
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+            return Results.File(image.Content, image.ContentType);
+        });
+
         app.MapGet("/healthz", () => Results.Ok());
     }
 

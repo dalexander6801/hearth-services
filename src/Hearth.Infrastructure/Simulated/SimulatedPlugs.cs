@@ -1,10 +1,11 @@
 using Hearth.Application;
 using Hearth.Domain;
+using Hearth.Infrastructure.HomeAssistant;
 using Microsoft.Extensions.Hosting;
 
 namespace Hearth.Infrastructure.Simulated;
 
-/// <summary>Stand-in smart plugs. The real ones are Tuya (Smart Life) and arrive with Home Assistant.</summary>
+/// <summary>Stand-in smart plugs until Home Assistant is set up. The real ones are Tuya (Smart Life), through Home Assistant.</summary>
 public sealed class SimulatedPlugs(StateStore store, IntegrationRegistry integrations) : IPlugProvider, IHostedService
 {
     private static readonly Dictionary<string, double> DrawWhenOn = new()
@@ -25,7 +26,7 @@ public sealed class SimulatedPlugs(StateStore store, IntegrationRegistry integra
                 new Plug("desk-fan", "Desk fan", false, 0),
             ]),
         });
-        integrations.Report(Integrations.Plugs, IntegrationStatus.Simulated, "Needs Home Assistant (Tuya)");
+        integrations.Report(Integrations.Plugs, IntegrationStatus.Simulated, HomeAssistantOptions.NotConnectedDetail);
         return Task.CompletedTask;
     }
 

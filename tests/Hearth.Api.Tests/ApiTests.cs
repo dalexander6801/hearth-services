@@ -39,6 +39,7 @@ public sealed class HearthApp : WebApplicationFactory<Program>
         "Spotify:ClientId", "Spotify:RefreshToken",
         "Nest:ProjectId", "Nest:ClientId", "Nest:ClientSecret", "Nest:RefreshToken",
         "TomTom:ApiKey",
+        "HomeAssistant:Token",
     ];
 }
 
@@ -129,6 +130,8 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         app.Services.GetRequiredService<ILightingProvider>().GetType().Name.ShouldStartWith("Simulated");
         app.Services.GetRequiredService<IMediaProvider>().GetType().Name.ShouldStartWith("Simulated");
         app.Services.GetRequiredService<IClimateProvider>().GetType().Name.ShouldStartWith("Simulated");
+        app.Services.GetRequiredService<IPlugProvider>().GetType().Name.ShouldStartWith("Simulated");
+        app.Services.GetRequiredService<IDoorCamera>().GetType().Name.ShouldStartWith("Simulated");
         app.Services.GetRequiredService<TomTomTiles>().IsAvailable.ShouldBeFalse();
         app.Services.GetServices<IHostedService>().ShouldNotContain(s => s.GetType().Name == "TomTomCommute");
     }
@@ -249,5 +252,36 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
 
         (await client.GetAsync("/api/map/tiles/base/12/1166/1586.png", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await client.GetAsync("/api/map/tiles/satellite/12/1166/1586.png", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Without_home_assistant_there_is_no_door_snapshot()
+    {
+        var client = app.CreateClient();
+
+        (await StateAsync(client)).GetProperty("door").GetProperty("snapshotUrl").ValueKind.ShouldBe(JsonValueKind.Null);
+        (await client.GetAsync("/api/door/snapshot", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task The_door_snapshot_is_served_as_the_camera_gives_it()
+    {
+        byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xD9];
+        await using var factory = app.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IDoorCamera>(new StillCamera(new CameraImage(jpeg, "image/jpeg")))));
+        var client = factory.CreateClient();
+
+        using var response = await client.GetAsync("/api/door/snapshot?v=7412345678901234567", Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Content.Headers.ContentType!.MediaType.ShouldBe("image/jpeg");
+        response.Headers.GetValues("X-Content-Type-Options").ShouldBe(["nosniff"]);
+        response.Headers.CacheControl!.Private.ShouldBeTrue();
+        (await response.Content.ReadAsByteArrayAsync(Ct)).ShouldBe(jpeg);
+    }
+
+    private sealed class StillCamera(CameraImage image) : IDoorCamera
+    {
+        public Task<CameraImage?> SnapshotAsync(CancellationToken cancellationToken) => Task.FromResult<CameraImage?>(image);
     }
 }
