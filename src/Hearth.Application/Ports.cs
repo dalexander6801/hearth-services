@@ -29,6 +29,24 @@ public interface IMediaProvider
     Task<bool> TransferAsync(string deviceId, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// The panel's own Bluetooth speakers. Pairing and connecting take seconds, so the device commands
+/// only start the work: the device shows as busy, then connected or with a problem, through the state.
+/// </summary>
+public interface IBluetoothProvider
+{
+    /// <summary>Starts looking for nearby devices for <see cref="BluetoothState.ScanLength"/>, or stops.</summary>
+    Task ScanAsync(bool on, CancellationToken cancellationToken);
+
+    /// <summary>Pairs first when needed, then connects; other speakers are disconnected, since the panel plays through one.</summary>
+    Task<bool> ConnectAsync(string deviceId, CancellationToken cancellationToken);
+
+    Task<bool> DisconnectAsync(string deviceId, CancellationToken cancellationToken);
+
+    /// <summary>Removes the pairing.</summary>
+    Task<bool> ForgetAsync(string deviceId, CancellationToken cancellationToken);
+}
+
 public interface IClimateProvider
 {
     Task SetTargetAsync(double targetF, CancellationToken cancellationToken);

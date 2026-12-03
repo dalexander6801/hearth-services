@@ -10,6 +10,8 @@ public static class Integrations
 
     public static IntegrationInfo Spotify { get; } = new("spotify", "Spotify");
 
+    public static IntegrationInfo Bluetooth { get; } = new("bluetooth", "Bluetooth");
+
     public static IntegrationInfo Nest { get; } = new("nest", "Nest thermostat");
 
     public static IntegrationInfo Traffic { get; } = new("traffic", "Traffic");
@@ -22,5 +24,5 @@ public static class Integrations
 
     public static IntegrationInfo Plugs { get; } = new("plugs", "Smart plugs");
 
-    public static IReadOnlyList<IntegrationInfo> All { get; } = [Hue, Spotify, Nest, Traffic, Weather, Calendar, Ring, Plugs];
+    public static IReadOnlyList<IntegrationInfo> All { get; } = [Hue, Spotify, Bluetooth, Nest, Traffic, Weather, Calendar, Ring, Plugs];
 }

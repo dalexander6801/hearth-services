@@ -68,10 +68,82 @@ if [ ! -f /opt/hearth/.env ]; then
   echo "Created an empty /opt/hearth/.env; fill it in from deploy/.env.example."
 fi
 
+echo "== Bluetooth"
+# The API container runs as uid 1654 and talks to BlueZ over the host's system bus (see
+# deploy/docker-compose.yml). BlueZ's bus policy lets any user call it, but the bus looks up the
+# caller's groups, so that uid gets a real (locked, login-less) account here.
+if ! getent group 1654 >/dev/null; then
+  sudo groupadd --system --gid 1654 hearth-app
+fi
+if ! getent passwd 1654 >/dev/null; then
+  sudo useradd --system --uid 1654 --gid 1654 --no-create-home --shell /usr/sbin/nologin hearth-app
+fi
+sudo DEBIAN_FRONTEND=noninteractive apt-get install -y bluez bluez-alsa-utils libasound2-plugin-bluez libasound2
+# Some images ship with the radio soft-blocked until it is first used.
+sudo rfkill unblock bluetooth || true
+# bluez-alsa carries the sound to the speaker. Source only: the panel sends audio to speakers and
+# does not offer itself to phones as one. (Debian's /etc/default/bluez-alsa is not read by the unit.)
+sudo mkdir -p /etc/systemd/system/bluealsa.service.d
+printf '[Service]\nExecStart=\nExecStart=/usr/bin/bluealsa -p a2dp-source\n' |
+  sudo tee /etc/systemd/system/bluealsa.service.d/hearth.conf >/dev/null
+# On the desktop edition, PipeWire's session manager would claim Bluetooth audio for the kiosk
+# user's session too; the panel uses bluez-alsa instead. To undo: sudo systemctl --global unmask wireplumber
+if [ -f /usr/lib/systemd/user/wireplumber.service ]; then
+  sudo systemctl --global mask wireplumber.service
+fi
+
+echo "== Spotify speaker"
+# go-librespot, pinned and checked against the SHA-256 GitHub lists for this release asset.
+librespot_version=v0.10.7
+librespot_sha256=1959a87033c5d8ff012e6f8acd1ca1994234104455d9796b688c8d2193e7f28b
+if [ "$(cat /usr/local/lib/hearth/go-librespot.version 2>/dev/null || true)" != "$librespot_version" ]; then
+  work="$(mktemp -d)"
+  curl -fsSL -o "$work/go-librespot.tar.gz" \
+    "https://github.com/devgianlu/go-librespot/releases/download/$librespot_version/go-librespot_linux_arm64.tar.gz"
+  if ! echo "$librespot_sha256  $work/go-librespot.tar.gz" | sha256sum -c --quiet; then
+    echo "go-librespot $librespot_version does not match its pinned checksum; stopping." >&2
+    rm -rf "$work"
+    exit 1
+  fi
+  tar -xzf "$work/go-librespot.tar.gz" -C "$work"
+  sudo install -m 755 "$work/go-librespot" /usr/local/bin/go-librespot
+  sudo install -d /usr/local/lib/hearth
+  echo "$librespot_version" | sudo tee /usr/local/lib/hearth/go-librespot.version >/dev/null
+  rm -rf "$work"
+fi
+if ! id hearth-speaker >/dev/null 2>&1; then
+  sudo useradd --system --user-group --home-dir /var/lib/hearth-speaker --shell /usr/sbin/nologin hearth-speaker
+fi
+sudo usermod -aG audio hearth-speaker
+# Its config and, after deploy/speaker-login.ps1, its Spotify sign-in (state.json). Nobody else reads it.
+sudo install -d -m 700 -o hearth-speaker -g hearth-speaker /var/lib/hearth-speaker
+# Rewritten on every run; the sign-in lives in state.json and is kept.
+sudo install -m 600 -o hearth-speaker -g hearth-speaker /dev/stdin /var/lib/hearth-speaker/config.yml <<'EOF'
+# Written by deploy/pi/provision.sh; edits here are replaced when it runs again.
+device_name: Hearth panel
+device_type: speaker
+audio_backend: alsa
+# bluez-alsa's PCM: the Bluetooth speaker connected most recently.
+audio_device: bluealsa
+initial_volume: 60
+# Only reachable through the signed-in account, not announced to everyone on the network.
+zeroconf_enabled: false
+credentials:
+  type: interactive
+  interactive:
+    # deploy/speaker-login.ps1 forwards this port from the PC for the one-time sign-in.
+    callback_port: 36842
+EOF
+sudo install -m 644 "$(dirname "$0")/hearth-speaker.service" /etc/systemd/system/hearth-speaker.service
+
 echo "== Kiosk service"
 sudo install -m 644 "$(dirname "$0")/hearth-kiosk.service" /etc/systemd/system/hearth-kiosk.service
-# The deploy script restarts the kiosk; allow just that without a password.
-echo "$USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart hearth-kiosk" | sudo tee /etc/sudoers.d/hearth-kiosk >/dev/null
+# The deploy script restarts the kiosk, and speaker-login.ps1 the speaker; allow just those
+# without a password.
+printf '%s\n' \
+  "$USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart hearth-kiosk" \
+  "$USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart hearth-speaker" |
+  sudo tee /etc/sudoers.d/hearth-kiosk >/dev/null
 sudo chmod 440 /etc/sudoers.d/hearth-kiosk
 # A desktop login (LightDM on the desktop edition) would fight the kiosk for the screen.
 if [ -L /etc/systemd/system/display-manager.service ]; then
@@ -81,6 +153,7 @@ if [ -L /etc/systemd/system/display-manager.service ]; then
 fi
 sudo systemctl daemon-reload
 sudo systemctl enable hearth-kiosk
+sudo systemctl enable bluetooth bluealsa hearth-speaker
 sudo systemctl set-default graphical.target
 
 echo "== Watchdog"
@@ -90,3 +163,4 @@ printf '[Manager]\nRuntimeWatchdogSec=15s\n' | sudo tee /etc/systemd/system.conf
 
 echo
 echo "Done. Deploy from the PC (deploy/deploy.ps1), then reboot the Pi to start the kiosk."
+echo "To play Spotify through Bluetooth speakers, sign the panel in once: deploy/speaker-login.ps1 on the PC."

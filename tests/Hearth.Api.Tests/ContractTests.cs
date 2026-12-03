@@ -73,6 +73,9 @@ public sealed class ContractTests(HearthApp app) : IClassFixture<HearthApp>
         "media.devices[].id", "media.devices[].name", "media.devices[].kind", "media.devices[].active",
         "media.disallowed",
 
+        "bluetooth", "bluetooth.available", "bluetooth.scanning", "bluetooth.devices",
+        "bluetooth.devices[].id", "bluetooth.devices[].name", "bluetooth.devices[].paired", "bluetooth.devices[].connected", "bluetooth.devices[].busy", "bluetooth.devices[].problem",
+
         "weather", "weather.current",
         "weather.current.tempF", "weather.current.condition", "weather.current.code",
         "weather.hourly",

@@ -23,9 +23,14 @@ services:
     network_mode: host
     volumes:
       - /opt/hearth/data:/data
+      # The host's system bus, for BlueZ: the panel pairs and connects its own Bluetooth speakers.
+      # The directory rather than the socket, so a restart of the bus doesn't leave a stale mount.
+      - /run/dbus:/run/dbus:ro
     environment:
       ASPNETCORE_URLS: http://127.0.0.1:5210
       Spotify__TokenFile: /data/spotify-token.json
+      Bluetooth__Enabled: "true"
+      DBUS_SYSTEM_BUS_ADDRESS: unix:path=/run/dbus/system_bus_socket
     # Runs as the image's non-root `app` user on a high port, so it needs no capabilities at all.
     cap_drop:
       - ALL

@@ -56,7 +56,7 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         var state = await StateAsync(app.CreateClient());
 
         state.EnumerateObject().Select(p => p.Name).ShouldBe(
-            ["lights", "plugs", "media", "weather", "commute", "calendar", "climate", "door", "timers", "routines", "system"]);
+            ["lights", "plugs", "media", "bluetooth", "weather", "commute", "calendar", "climate", "door", "timers", "routines", "system"]);
         state.GetProperty("media").GetProperty("repeat").GetString().ShouldBe("off");
         state.GetProperty("media").GetProperty("disallowed").ValueKind.ShouldBe(JsonValueKind.Array);
         state.GetProperty("commute").GetProperty("routes")[0].GetProperty("path").ValueKind.ShouldBe(JsonValueKind.Array);
@@ -85,6 +85,10 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         (await client.PostAsJsonAsync("/api/climate", new { targetF = 71 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await client.PostAsJsonAsync("/api/timers", new { durationSec = 0 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await client.PostAsync("/api/routines/nope/run", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.PostAsJsonAsync("/api/bluetooth/scan", new { on = false }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsync("/api/bluetooth/devices/02:00:00:00:00:01/connect", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsync("/api/bluetooth/devices/02:00:00:00:99:99/disconnect", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.DeleteAsync("/api/bluetooth/devices/not-a-device", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         var state = await StateAsync(client);
         var bedroom = state.GetProperty("lights").GetProperty("rooms").EnumerateArray().Single(r => r.GetProperty("id").GetString() == "bedroom");
@@ -100,7 +104,7 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         var client = app.CreateClient();
         var before = await StateAsync(client);
 
-        foreach (var path in new[] { "/api/climate", "/api/lights/all", "/api/plugs/desk-fan", "/api/media/volume", "/api/media/device", "/api/timers" })
+        foreach (var path in new[] { "/api/climate", "/api/lights/all", "/api/plugs/desk-fan", "/api/media/volume", "/api/media/device", "/api/timers", "/api/bluetooth/scan" })
         {
             (await client.PostAsJsonAsync(path, new { }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest, path);
         }

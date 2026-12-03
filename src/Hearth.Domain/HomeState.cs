@@ -12,6 +12,7 @@ public sealed record HomeState(
     LightsState Lights,
     PlugsState Plugs,
     MediaState Media,
+    BluetoothState Bluetooth,
     WeatherState Weather,
     CommuteState Commute,
     CalendarState Calendar,
@@ -25,6 +26,7 @@ public sealed record HomeState(
         new LightsState([]),
         new PlugsState([]),
         new MediaState(false, null, 0, DateTimeOffset.UnixEpoch, 0, false, RepeatMode.Off, [], []),
+        new BluetoothState(false, false, []),
         new WeatherState(new WeatherNow(0, "", 0), [], [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, ""),
         new CommuteState(false, [], null, DateTimeOffset.UnixEpoch),
         new CalendarState([]),
@@ -113,6 +115,30 @@ public sealed record MediaState(
 
         return (int)Math.Clamp(ProgressMs + (long)(now - ProgressAt).TotalMilliseconds, 0, Track.DurationMs);
     }
+}
+
+// Bluetooth: the speakers the panel itself plays through. The Pi is a Spotify Connect device of its
+// own, so choosing it in MediaState.Devices sends the music to whichever speaker is connected here.
+
+/// <param name="Id">The device's Bluetooth address, <c>AA:BB:CC:DD:EE:FF</c>.</param>
+/// <param name="Busy">Pairing, connecting or disconnecting is under way.</param>
+/// <param name="Problem">Why the last attempt failed, in words for the panel; cleared by the next attempt.</param>
+public sealed record BluetoothDevice(string Id, string Name, bool Paired, bool Connected, bool Busy, string? Problem);
+
+/// <param name="Available">The panel has a Bluetooth adapter it can use.</param>
+/// <param name="Scanning">Looking for new devices; stops by itself after <see cref="ScanLength"/>.</param>
+/// <param name="Devices">Audio devices only: connected first, then paired, then the ones found nearby.</param>
+public sealed record BluetoothState(bool Available, bool Scanning, IReadOnlyList<BluetoothDevice> Devices)
+{
+    public static TimeSpan ScanLength { get; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>True for an id shaped like a Bluetooth address, the only ids a command may name.</summary>
+    public static bool IsAddress(string id) =>
+        id.Length == 17 && id.Select((c, i) => i % 3 == 2 ? c == ':' : char.IsAsciiHexDigit(c)).All(ok => ok);
+
+    /// <summary>The order the panel lists devices in: connected, then paired, then nearby; by name within each.</summary>
+    public static IReadOnlyList<BluetoothDevice> Ordered(IEnumerable<BluetoothDevice> devices) =>
+        [.. devices.OrderByDescending(d => d.Connected).ThenByDescending(d => d.Paired).ThenBy(d => d.Name, StringComparer.CurrentCultureIgnoreCase)];
 }
 
 // Weather. Codes are WMO weather interpretation codes, as Open-Meteo reports them.

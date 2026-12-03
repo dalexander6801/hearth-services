@@ -1,4 +1,5 @@
 using Hearth.Application;
+using Hearth.Infrastructure.Bluetooth;
 using Hearth.Infrastructure.Hue;
 using Hearth.Infrastructure.Nest;
 using Hearth.Infrastructure.Simulated;
@@ -26,6 +27,7 @@ public static class ServiceCollectionExtensions
         services.Configure<TomTomOptions>(configuration.GetSection(TomTomOptions.Section));
         services.Configure<SpotifyOptions>(configuration.GetSection(SpotifyOptions.Section));
         services.Configure<NestOptions>(configuration.GetSection(NestOptions.Section));
+        services.Configure<BluetoothOptions>(configuration.GetSection(BluetoothOptions.Section));
 
         var hue = configuration.GetSection(HueOptions.Section).Get<HueOptions>() ?? new HueOptions();
         if (hue.IsConfigured)
@@ -57,6 +59,16 @@ public static class ServiceCollectionExtensions
         {
             services.AddProvider<IMediaProvider, SimulatedMedia>();
         }
+        var bluetooth = configuration.GetSection(BluetoothOptions.Section).Get<BluetoothOptions>() ?? new BluetoothOptions();
+        if (bluetooth.Enabled)
+        {
+            services.AddProvider<IBluetoothProvider, BluezBluetooth>();
+        }
+        else
+        {
+            services.AddProvider<IBluetoothProvider, SimulatedBluetooth>();
+        }
+
         var nest = configuration.GetSection(NestOptions.Section).Get<NestOptions>() ?? new NestOptions();
         if (nest.IsConfigured)
         {

@@ -6,6 +6,9 @@
     <PackageVersion Include="Microsoft.Extensions.Options" Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.15" />
 
+    <!-- Infrastructure -->
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
+
     <!-- API -->
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageVersion Include="Scalar.AspNetCore" Version="3.3.0" />

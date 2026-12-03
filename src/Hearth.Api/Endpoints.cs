@@ -62,6 +62,22 @@ public static class Endpoints
             return Results.NoContent();
         });
 
+        api.MapPost("/bluetooth/scan", async (OnRequest request, IBluetoothProvider bluetooth, CancellationToken ct) =>
+        {
+            await bluetooth.ScanAsync(request.On, ct);
+            return Results.NoContent();
+        });
+
+        // Pairing and connecting carry on in the background; the device shows as busy until they finish.
+        api.MapPost("/bluetooth/devices/{id}/connect", async (string id, IBluetoothProvider bluetooth, CancellationToken ct) =>
+            Found(await bluetooth.ConnectAsync(id, ct)));
+
+        api.MapPost("/bluetooth/devices/{id}/disconnect", async (string id, IBluetoothProvider bluetooth, CancellationToken ct) =>
+            Found(await bluetooth.DisconnectAsync(id, ct)));
+
+        api.MapDelete("/bluetooth/devices/{id}", async (string id, IBluetoothProvider bluetooth, CancellationToken ct) =>
+            Found(await bluetooth.ForgetAsync(id, ct)));
+
         api.MapPost("/climate", async (TargetRequest request, IClimateProvider climate, CancellationToken ct) =>
         {
             await climate.SetTargetAsync(request.TargetF, ct);

@@ -8,6 +8,7 @@ public static class Slices
     public const string Lights = "lights";
     public const string Plugs = "plugs";
     public const string Media = "media";
+    public const string Bluetooth = "bluetooth";
     public const string Weather = "weather";
     public const string Commute = "commute";
     public const string Calendar = "calendar";
@@ -38,6 +39,7 @@ public sealed class StateStore
         [Slices.Lights] = s => s.Lights,
         [Slices.Plugs] = s => s.Plugs,
         [Slices.Media] = s => s.Media,
+        [Slices.Bluetooth] = s => s.Bluetooth,
         [Slices.Weather] = s => s.Weather,
         [Slices.Commute] = s => s.Commute,
         [Slices.Calendar] = s => s.Calendar,
