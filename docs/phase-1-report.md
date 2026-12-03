@@ -11,7 +11,7 @@ Prices and free tiers were checked on 2026-11-30. Items marked **(verify)** had 
 > - **Hue** pins the bridge certificate's own SHA-256 fingerprint (read by `deploy/hue-pair.ps1`, which also pins the pairing request to it), rather than Signify's root CA.
 > - **Secrets** are in `/opt/hearth/.env`, owned by the login user with mode 600 (docker compose reads it as that user), not root-owned. There is no SQLite yet: Spotify's rotated refresh token is kept in a file in `/opt/hearth/data`, which only the container's user can read.
 > - **Spotify** asks only for the playback scopes the backend uses (read and control playback); playlists and library browsing are not built.
-> - **Plugs, calendar and Ring** are still simulated; plugs and Ring are planned through Home Assistant.
+> - **Plugs and Ring** come through Home Assistant (2026-12-03): it runs as a container on the Pi, the Smart Life (Tuya) and Ring accounts are signed in to there once, and Hearth uses only its WebSocket and REST APIs with a long-lived token (`src/Hearth.Infrastructure/HomeAssistant`). Ring's picture is a still of the latest recording, proxied by the API; live video (#75) is not built. The calendar is still simulated.
 
 ## Decisions at a glance
 

@@ -1,0 +1,491 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Channels;
+using Hearth.Application;
+using Hearth.Domain;
+using Hearth.Infrastructure.HomeAssistant;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace Hearth.Infrastructure.Tests;
+
+// The Home Assistant connection, plugs and doorbell against a scripted Home Assistant: a fake WebSocket that
+// answers like the real one with the fixtures in Fixtures/HomeAssistant, and a fake REST API. No network.
+public sealed class HomeAssistantAdapterTests : IAsyncDisposable
+{
+    private const string Token = "test-token";
+
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+
+    private readonly StateStore _store = new();
+    private readonly FakeHomeAssistant _homeAssistant = new();
+    private readonly FakeRest _rest = new();
+    private readonly HomeAssistantOptions _options = new() { Token = Token };
+    private readonly HomeAssistantConnection _connection;
+    private readonly HomeAssistantPlugs _plugs;
+    private readonly HomeAssistantDoorbell _doorbell;
+
+    public HomeAssistantAdapterTests()
+    {
+        var options = Options.Create(_options);
+        var integrations = new IntegrationRegistry(_store);
+        _connection = new HomeAssistantConnection(_rest, options, TimeProvider.System, NullLogger<HomeAssistantConnection>.Instance)
+        {
+            OpenSocket = _homeAssistant.OpenAsync,
+            FirstReconnectDelay = TimeSpan.FromMilliseconds(20),
+            RegistryReloadDelay = TimeSpan.Zero,
+        };
+        _plugs = new HomeAssistantPlugs(_connection, _store, integrations, options);
+        _doorbell = new HomeAssistantDoorbell(_connection, _store, integrations, options, TimeProvider.System, NullLogger<HomeAssistantDoorbell>.Instance);
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public async ValueTask DisposeAsync()
+    {
+        await _plugs.StopAsync(CancellationToken.None);
+        await _doorbell.StopAsync(CancellationToken.None);
+        await _connection.StopAsync(CancellationToken.None);
+        _connection.Dispose();
+        _doorbell.Dispose();
+    }
+
+    private async Task StartAsync()
+    {
+        await _plugs.StartAsync(Ct);
+        await _doorbell.StartAsync(Ct);
+        await _connection.StartAsync(Ct);
+    }
+
+    private Integration Health(IntegrationInfo integration) =>
+        _store.Current.System.Integrations.Single(i => i.Id == integration.Id);
+
+    private static async Task EventuallyAsync(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow + Patience;
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new TimeoutException("The condition did not come true in time.");
+            }
+
+            await Task.Delay(10, Ct);
+        }
+    }
+
+    private Task ConnectedAsync() => EventuallyAsync(() => _connection.Current.Status == HomeAssistantStatus.Connected && _store.Current.Plugs.Plugs.Count > 0);
+
+    // --- Connecting ---
+
+    [Fact]
+    public async Task Before_connecting_both_say_so_and_show_nothing_made_up()
+    {
+        _homeAssistant.Silent = true;
+
+        await StartAsync();
+
+        Health(Integrations.Plugs).ShouldBe(new Integration("plugs", "Smart plugs", IntegrationStatus.Offline, "Connecting to Home Assistant"));
+        Health(Integrations.Ring).Detail.ShouldBe("Connecting to Home Assistant");
+        _store.Current.Plugs.Plugs.ShouldBeEmpty();
+        _store.Current.Door.ShouldBe(new DoorState(null, null, null));
+    }
+
+    [Fact]
+    public async Task Signs_in_with_the_token_then_loads_plugs_and_door()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+
+        _homeAssistant.Sent[0]["type"]!.GetValue<string>().ShouldBe("auth");
+        _homeAssistant.Sent[0]["access_token"]!.GetValue<string>().ShouldBe(Token);
+        _homeAssistant.Sent.Select(m => m["type"]!.GetValue<string>()).ShouldContain("subscribe_events");
+
+        _store.Current.Plugs.Plugs.Select(p => p.Name).ShouldBe(["Lamp plug", "Plug 1", "Power strip Socket 1", "Power strip Socket 2"]);
+        _store.Current.Door.LastEventKind.ShouldBe(DoorEventKind.Motion);
+        _store.Current.Door.SnapshotUrl.ShouldBe("/api/door/snapshot?v=7412345678901234567");
+        Health(Integrations.Plugs).ShouldBe(new Integration("plugs", "Smart plugs", IntegrationStatus.Degraded, "Not responding: Lamp plug"));
+        Health(Integrations.Ring).ShouldBe(new Integration("ring", "Ring", IntegrationStatus.Ok, null));
+    }
+
+    [Fact]
+    public async Task Changes_arrive_as_they_happen()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+
+        _homeAssistant.Current!.Push(HomeAssistantMapperTests.Fixture("state-changed.json"));
+        _homeAssistant.Current.Push(StateChanged("switch.plug_1_socket_1", "off"));
+
+        await EventuallyAsync(() => _store.Current.Door.LastEventKind == DoorEventKind.Ring);
+        await EventuallyAsync(() => !_store.Current.Plugs.Plugs.Single(p => p.Id == "switch.plug_1_socket_1").On);
+    }
+
+    [Fact]
+    public async Task A_refused_token_shows_on_both_and_is_not_retried_at_once()
+    {
+        _homeAssistant.RefuseToken = true;
+
+        await StartAsync();
+        await EventuallyAsync(() => _connection.Current.Status == HomeAssistantStatus.Unauthorized);
+
+        Health(Integrations.Plugs).Detail.ShouldBe("Home Assistant refused the token: make a new one (deploy/.env.example)");
+        Health(Integrations.Ring).Status.ShouldBe(IntegrationStatus.Offline);
+        await Task.Delay(200, Ct);
+        _homeAssistant.Connections.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_token_of_a_user_who_is_not_an_administrator_counts_as_refused()
+    {
+        _homeAssistant.RegistryForAdminsOnly = true;
+
+        await StartAsync();
+
+        await EventuallyAsync(() => _connection.Current.Status == HomeAssistantStatus.Unauthorized);
+    }
+
+    [Fact]
+    public async Task An_unreachable_home_assistant_is_tried_again()
+    {
+        _homeAssistant.Unreachable = true;
+
+        await StartAsync();
+        await EventuallyAsync(() => _homeAssistant.Connections >= 2);
+
+        Health(Integrations.Plugs).ShouldBe(new Integration("plugs", "Smart plugs", IntegrationStatus.Offline, "Home Assistant unreachable"));
+        Health(Integrations.Ring).Detail.ShouldBe("Home Assistant unreachable");
+
+        _homeAssistant.Unreachable = false;
+        await ConnectedAsync();
+    }
+
+    [Fact]
+    public async Task A_restart_of_home_assistant_reconnects_and_keeps_the_plugs_meanwhile()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+
+        _homeAssistant.Unreachable = true;
+        _homeAssistant.Current!.Close();
+        await EventuallyAsync(() => _connection.Current.Status == HomeAssistantStatus.Unreachable);
+        _store.Current.Plugs.Plugs.Count.ShouldBe(4);
+        Health(Integrations.Plugs).Status.ShouldBe(IntegrationStatus.Offline);
+
+        _homeAssistant.Unreachable = false;
+        await EventuallyAsync(() => _connection.Current.Status == HomeAssistantStatus.Connected);
+        Health(Integrations.Plugs).Status.ShouldBe(IntegrationStatus.Degraded);
+    }
+
+    [Fact]
+    public async Task A_new_plug_shows_up_when_the_registry_changes()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+
+        _homeAssistant.ExtraPlug = true;
+        _homeAssistant.Current!.Push(Json("""{"id": 2, "type": "event", "event": {"event_type": "entity_registry_updated", "data": {"action": "create", "entity_id": "switch.plug_4_socket_1"}}}"""));
+
+        await EventuallyAsync(() => _store.Current.Plugs.Plugs.Any(p => p.Id == "switch.plug_4_socket_1"));
+        _store.Current.Plugs.Plugs.Single(p => p.Id == "switch.plug_4_socket_1").Name.ShouldBe("Plug 4");
+    }
+
+    [Fact]
+    public async Task An_unexpected_answer_is_survived()
+    {
+        _homeAssistant.Garbled = true;
+
+        await StartAsync();
+        await EventuallyAsync(() => _homeAssistant.Connections >= 2);
+
+        _homeAssistant.Garbled = false;
+        await ConnectedAsync();
+    }
+
+    // --- Plug commands ---
+
+    [Fact]
+    public async Task A_plug_is_switched_with_a_home_assistant_action()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+
+        (await _plugs.SetAsync("switch.plug_1_socket_1", false, Ct)).ShouldBeTrue();
+
+        var request = _rest.Requests.Single();
+        request.Method.ShouldBe(HttpMethod.Post);
+        request.Uri.ShouldBe(new Uri("http://ha.test:8123/api/services/switch/turn_off"));
+        JsonNode.Parse(request.Body!)!["entity_id"]!.AsArray().Select(n => n!.GetValue<string>()).ShouldBe(["switch.plug_1_socket_1"]);
+    }
+
+    [Fact]
+    public async Task An_unknown_plug_is_not_found_and_home_assistant_is_not_asked()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+
+        (await _plugs.SetAsync("switch.front_door_motion_detection", true, Ct)).ShouldBeFalse();
+
+        _rest.Requests.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task All_plugs_are_switched_in_one_call()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+
+        await _plugs.SetAllAsync(true, Ct);
+
+        var request = _rest.Requests.Single();
+        request.Uri.AbsolutePath.ShouldBe("/api/services/switch/turn_on");
+        JsonNode.Parse(request.Body!)!["entity_id"]!.AsArray().Count.ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task A_refused_command_fails()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+        _rest.Status = HttpStatusCode.InternalServerError;
+
+        await Should.ThrowAsync<HomeAssistantException>(() => _plugs.SetAsync("switch.plug_1_socket_1", true, Ct));
+    }
+
+    // --- Door camera ---
+
+    [Fact]
+    public async Task The_snapshot_comes_from_the_camera_proxy_and_is_reused_for_a_while()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+
+        var first = await _doorbell.SnapshotAsync(Ct);
+        var second = await _doorbell.SnapshotAsync(Ct);
+
+        first.ShouldNotBeNull();
+        first.ContentType.ShouldBe("image/jpeg");
+        first.Content.ShouldBe(FakeRest.Jpeg);
+        second.ShouldBeSameAs(first);
+        _rest.Requests.Single().Uri.ShouldBe(new Uri("http://ha.test:8123/api/camera_proxy/camera.front_door_live_view"));
+    }
+
+    [Fact]
+    public async Task Anything_but_an_image_is_not_served()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+        _rest.CameraType = "text/html";
+
+        (await _doorbell.SnapshotAsync(Ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_failed_fetch_serves_the_last_still()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+        _doorbell.StillMaxAge = TimeSpan.Zero;
+        var first = await _doorbell.SnapshotAsync(Ct);
+
+        _rest.Status = HttpStatusCode.InternalServerError;
+
+        (await _doorbell.SnapshotAsync(Ct)).ShouldBeSameAs(first);
+    }
+
+    [Fact]
+    public async Task Without_a_camera_there_is_no_snapshot()
+    {
+        _options.Doorbell = "Back yard";
+
+        await StartAsync();
+        await ConnectedAsync();
+
+        (await _doorbell.SnapshotAsync(Ct)).ShouldBeNull();
+        _rest.Requests.ShouldBeEmpty();
+    }
+
+    // --- Helpers ---
+
+    private static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement.Clone();
+
+    private static JsonElement StateChanged(string entityId, string state) => Json($$$"""
+        {"id": 1, "type": "event", "event": {"event_type": "state_changed", "data": {"entity_id": "{{{entityId}}}",
+         "new_state": {"entity_id": "{{{entityId}}}", "state": "{{{state}}}", "attributes": {}, "last_changed": "2026-12-03T16:00:00+00:00", "last_updated": "2026-12-03T16:00:00+00:00"} } } }
+        """);
+
+    /// <summary>Answers the way Home Assistant's WebSocket API does, from the fixtures.</summary>
+    private sealed class FakeHomeAssistant
+    {
+        private readonly Lock _gate = new();
+        private readonly List<JsonObject> _sent = [];
+        private int _connections;
+
+        public volatile bool Unreachable;
+        public volatile bool RefuseToken;
+        public volatile bool RegistryForAdminsOnly;
+        public volatile bool Silent;
+        public volatile bool Garbled;
+        public volatile bool ExtraPlug;
+
+        public FakeSocket? Current { get; private set; }
+
+        public int Connections => Volatile.Read(ref _connections);
+
+        public IReadOnlyList<JsonObject> Sent
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return [.. _sent];
+                }
+            }
+        }
+
+        public Task<IHomeAssistantSocket> OpenAsync(CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref _connections);
+            if (Unreachable)
+            {
+                return Task.FromException<IHomeAssistantSocket>(new HttpRequestException("Connection refused"));
+            }
+
+            var socket = new FakeSocket(this);
+            Current = socket;
+            if (!Silent)
+            {
+                socket.Push(Json(Garbled ? """{"type": "hello"}""" : """{"type": "auth_required", "ha_version": "2026.12.0"}"""));
+            }
+
+            return Task.FromResult<IHomeAssistantSocket>(socket);
+        }
+
+        public JsonElement? Answer(JsonObject message)
+        {
+            lock (_gate)
+            {
+                _sent.Add(message);
+            }
+
+            var id = message["id"]?.GetValue<int>() ?? 0;
+            return message["type"]!.GetValue<string>() switch
+            {
+                "auth" when !RefuseToken && message["access_token"]?.GetValue<string>() == Token => Json("""{"type": "auth_ok", "ha_version": "2026.12.0"}"""),
+                "auth" => Json("""{"type": "auth_invalid", "message": "Invalid access token or password"}"""),
+                "subscribe_events" => Result(id, "null"),
+                "config/entity_registry/list" when RegistryForAdminsOnly =>
+                    Json($$$"""{"id": {{{id}}}, "type": "result", "success": false, "error": {"code": "unauthorized", "message": "Unauthorized"}}"""),
+                "config/entity_registry/list" => Result(id, Registry()),
+                "config/device_registry/list" => Result(id, Devices()),
+                "get_states" => Result(id, States()),
+                _ => Json($$$"""{"id": {{{id}}}, "type": "result", "success": false, "error": {"code": "unknown_command", "message": "Unknown command."}}"""),
+            };
+        }
+
+        private string Registry() => Extra(HomeAssistantMapperTests.Fixture("entity-registry.json"),
+            """{"device_id": "dev-plug-4", "disabled_by": null, "entity_category": null, "entity_id": "switch.plug_4_socket_1", "hidden_by": null, "name": null, "platform": "tuya", "translation_key": "socket", "unique_id": "tuya.plug4switch_1"}""");
+
+        private string Devices() => Extra(HomeAssistantMapperTests.Fixture("device-registry.json"), """{"id": "dev-plug-4", "name_by_user": null, "name": "Plug 4"}""");
+
+        private string States() => Extra(HomeAssistantMapperTests.Fixture("states.json"),
+            """{"entity_id": "switch.plug_4_socket_1", "state": "off", "attributes": {"friendly_name": "Plug 4 Socket 1"}, "last_changed": "2026-12-03T12:00:00+00:00", "last_updated": "2026-12-03T12:00:00+00:00"}""");
+
+        private string Extra(JsonElement fixture, string extra) =>
+            ExtraPlug ? fixture.GetRawText().TrimEnd().TrimEnd(']') + "," + extra + "]" : fixture.GetRawText();
+
+        private static JsonElement Result(int id, string result) =>
+            Json($$$"""{"id": {{{id}}}, "type": "result", "success": true, "result": {{{result}}}}""");
+    }
+
+    private sealed class FakeSocket(FakeHomeAssistant homeAssistant) : IHomeAssistantSocket
+    {
+        private readonly Channel<JsonElement> _toClient = Channel.CreateUnbounded<JsonElement>();
+
+        public void Push(JsonElement message) => _toClient.Writer.TryWrite(message);
+
+        public void Close() => _toClient.Writer.TryComplete();
+
+        public Task SendAsync(JsonObject message, CancellationToken cancellationToken)
+        {
+            // Sent as text and read back, as over the wire.
+            var copy = JsonNode.Parse(message.ToJsonString())!.AsObject();
+            if (homeAssistant.Answer(copy) is { } answer)
+            {
+                Push(answer);
+            }
+
+            return Task.CompletedTask;
+        }
+
+        public async Task<JsonElement?> ReceiveAsync(CancellationToken cancellationToken)
+        {
+            if (!await _toClient.Reader.WaitToReadAsync(cancellationToken))
+            {
+                return null;
+            }
+
+            return await _toClient.Reader.ReadAsync(cancellationToken);
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Close();
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    private sealed record RestCall(HttpMethod Method, Uri Uri, string? Body);
+
+    /// <summary>Home Assistant's REST API: actions answer 200, the camera proxy a small JPEG.</summary>
+    private sealed class FakeRest : HttpMessageHandler, IHttpClientFactory
+    {
+        public static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0xFF, 0xD9];
+
+        private readonly Lock _gate = new();
+        private readonly List<RestCall> _requests = [];
+
+        public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
+
+        public string CameraType { get; set; } = "image/jpeg";
+
+        public IReadOnlyList<RestCall> Requests
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return [.. _requests];
+                }
+            }
+        }
+
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false) { BaseAddress = new Uri("http://ha.test:8123/") };
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            lock (_gate)
+            {
+                _requests.Add(new RestCall(request.Method, request.RequestUri!, body));
+            }
+
+            if (Status != HttpStatusCode.OK)
+            {
+                return new HttpResponseMessage(Status) { Content = new StringContent("500: Internal Server Error") };
+            }
+
+            if (request.RequestUri!.AbsolutePath.StartsWith("/api/camera_proxy/", StringComparison.Ordinal))
+            {
+                var image = new ByteArrayContent(Jpeg);
+                image.Headers.ContentType = new MediaTypeHeaderValue(CameraType);
+                return new HttpResponseMessage(HttpStatusCode.OK) { Content = image };
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("[]", Encoding.UTF8, "application/json") };
+        }
+    }
+}

@@ -53,3 +53,25 @@ public interface IClimateProvider
 {
     Task SetTargetAsync(double targetF, CancellationToken cancellationToken);
 }
+
+/// <summary>A still image, fetched by the server so the camera's credentials never reach the browser.</summary>
+public sealed record CameraImage(byte[] Content, string ContentType);
+
+/// <summary>
+/// The front-door camera. Doorbell presses and motion reach <c>DoorState</c> on their own; this only
+/// serves the still that <c>DoorState.SnapshotUrl</c> points at.
+/// </summary>
+public interface IDoorCamera
+{
+    /// <summary>The latest still, or null when there is no camera or it did not answer.</summary>
+    Task<CameraImage?> SnapshotAsync(CancellationToken cancellationToken);
+}
+
+public static class DoorSnapshot
+{
+    /// <summary>Where the API serves <see cref="IDoorCamera.SnapshotAsync"/>.</summary>
+    public const string Path = "/api/door/snapshot";
+
+    /// <summary>The snapshot's address for the panel; <paramref name="version"/> changes when the picture does, so the browser fetches it again.</summary>
+    public static string Url(string version) => $"{Path}?v={Uri.EscapeDataString(version)}";
+}

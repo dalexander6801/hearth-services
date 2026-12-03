@@ -1,5 +1,7 @@
+using System.Net.Http.Headers;
 using Hearth.Application;
 using Hearth.Infrastructure.Bluetooth;
+using Hearth.Infrastructure.HomeAssistant;
 using Hearth.Infrastructure.Hue;
 using Hearth.Infrastructure.Nest;
 using Hearth.Infrastructure.Simulated;
@@ -28,6 +30,7 @@ public static class ServiceCollectionExtensions
         services.Configure<SpotifyOptions>(configuration.GetSection(SpotifyOptions.Section));
         services.Configure<NestOptions>(configuration.GetSection(NestOptions.Section));
         services.Configure<BluetoothOptions>(configuration.GetSection(BluetoothOptions.Section));
+        services.Configure<HomeAssistantOptions>(configuration.GetSection(HomeAssistantOptions.Section));
 
         var hue = configuration.GetSection(HueOptions.Section).Get<HueOptions>() ?? new HueOptions();
         if (hue.IsConfigured)
@@ -47,7 +50,28 @@ public static class ServiceCollectionExtensions
             services.AddProvider<ILightingProvider, SimulatedLighting>();
         }
 
-        services.AddProvider<IPlugProvider, SimulatedPlugs>();
+        // Plugs (Tuya) and the Ring doorbell both come through Home Assistant, over one shared connection.
+        var homeAssistant = configuration.GetSection(HomeAssistantOptions.Section).Get<HomeAssistantOptions>() ?? new HomeAssistantOptions();
+        if (homeAssistant.IsConfigured)
+        {
+            services.AddHttpClient(HomeAssistantConnection.HttpClientName, client =>
+            {
+                client.BaseAddress = homeAssistant.BaseUri;
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", homeAssistant.Token!.Trim());
+                // Ring's still is drawn from a recording with ffmpeg, which can take several seconds on a Pi.
+                client.Timeout = TimeSpan.FromSeconds(20);
+            });
+            services.AddSingleton<HomeAssistantConnection>();
+            services.AddHostedService(provider => provider.GetRequiredService<HomeAssistantConnection>());
+            services.AddProvider<IPlugProvider, HomeAssistantPlugs>();
+            services.AddProvider<IDoorCamera, HomeAssistantDoorbell>();
+        }
+        else
+        {
+            services.AddProvider<IPlugProvider, SimulatedPlugs>();
+            services.AddProvider<IDoorCamera, SimulatedDoorbell>();
+        }
+
         var spotify = configuration.GetSection(SpotifyOptions.Section).Get<SpotifyOptions>() ?? new SpotifyOptions();
         if (spotify.IsConfigured)
         {

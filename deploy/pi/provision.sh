@@ -62,6 +62,9 @@ sudo mkdir -p /opt/hearth
 sudo chown "$USER":"$USER" /opt/hearth
 # Writable by the container's app user (uid 1654): Spotify keeps its replacement refresh token here.
 sudo install -d -m 700 -o 1654 -g 1654 /opt/hearth/data
+# Home Assistant's configuration, including its Tuya and Ring sign-ins. Its container runs as root;
+# nobody else on the Pi needs to read it.
+sudo install -d -m 700 -o root -g root /opt/hearth/homeassistant
 if [ ! -f /opt/hearth/.env ]; then
   # docker compose reads this as the login user, so that user owns it; nobody else can read it.
   install -m 600 /dev/null /opt/hearth/.env

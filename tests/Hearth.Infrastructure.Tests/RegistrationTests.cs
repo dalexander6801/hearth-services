@@ -1,5 +1,6 @@
 using Hearth.Application;
 using Hearth.Domain;
+using Hearth.Infrastructure.HomeAssistant;
 using Hearth.Infrastructure.Hue;
 using Hearth.Infrastructure.Nest;
 using Hearth.Infrastructure.Simulated;
@@ -119,11 +120,69 @@ public class RegistrationTests
     }
 
     [Fact]
-    public void Plugs_are_simulated()
+    public void Without_a_home_assistant_token_the_plugs_and_doorbell_are_simulated()
     {
-        using var provider = Build([]);
+        using var provider = Build(new() { ["HomeAssistant:Url"] = "http://192.0.2.20:8123" });
 
         provider.GetRequiredService<IPlugProvider>().ShouldBeOfType<SimulatedPlugs>();
+        provider.GetRequiredService<IDoorCamera>().ShouldBeOfType<SimulatedDoorbell>();
+        provider.GetService<HomeAssistantConnection>().ShouldBeNull();
+    }
+
+    [Fact]
+    public void With_a_home_assistant_token_the_plugs_and_doorbell_come_from_home_assistant()
+    {
+        using var provider = Build(new() { ["HomeAssistant:Token"] = "token" });
+
+        provider.GetRequiredService<IPlugProvider>().ShouldBeOfType<HomeAssistantPlugs>();
+        provider.GetRequiredService<IDoorCamera>().ShouldBeOfType<HomeAssistantDoorbell>();
+        // One connection, which runs as a background worker; the adapters too, so they follow its changes.
+        var hosted = provider.GetServices<IHostedService>().ToList();
+        hosted.ShouldContain(provider.GetRequiredService<HomeAssistantConnection>());
+        hosted.ShouldContain(provider.GetRequiredService<HomeAssistantPlugs>());
+        hosted.ShouldContain(provider.GetRequiredService<HomeAssistantDoorbell>());
+        HostedServiceTypes([]).ShouldContain(typeof(SimulatedHousehold));
+    }
+
+    [Theory]
+    [InlineData("not a url")]
+    [InlineData("ftp://192.0.2.20")]
+    public void A_home_assistant_address_that_is_not_http_keeps_them_simulated(string url)
+    {
+        using var provider = Build(new() { ["HomeAssistant:Token"] = "token", ["HomeAssistant:Url"] = url });
+
+        provider.GetRequiredService<IPlugProvider>().ShouldBeOfType<SimulatedPlugs>();
+    }
+
+    [Fact]
+    public void Home_assistant_settings_read_the_plug_list_and_doorbell_name()
+    {
+        using var provider = Build(new()
+        {
+            ["HomeAssistant:Token"] = "token",
+            ["HomeAssistant:Plugs:0"] = "switch.plug_1_socket_1",
+            ["HomeAssistant:Plugs:1"] = "switch.plug_2_socket_1",
+            ["HomeAssistant:Doorbell"] = "Front door",
+        });
+
+        var options = provider.GetRequiredService<IOptions<HomeAssistantOptions>>().Value;
+        options.Url.ShouldBe("http://127.0.0.1:8123");
+        options.WebSocketUri.ShouldBe(new Uri("ws://127.0.0.1:8123/api/websocket"));
+        options.Plugs.ShouldBe(["switch.plug_1_socket_1", "switch.plug_2_socket_1"]);
+        options.Doorbell.ShouldBe("Front door");
+    }
+
+    [Fact]
+    public async Task Home_assistant_commands_carry_the_token_to_the_configured_address()
+    {
+        var network = new RefusedNetwork();
+        using var provider = Build(new() { ["HomeAssistant:Token"] = "token", ["HomeAssistant:Url"] = "https://ha.example.test:8443/" }, network);
+
+        await Should.ThrowAsync<HttpRequestException>(() =>
+            provider.GetRequiredService<HomeAssistantConnection>().CallServiceAsync("switch", "turn_on", ["switch.plug_1_socket_1"], TestContext.Current.CancellationToken));
+
+        network.Requests.ShouldBe([new Uri("https://ha.example.test:8443/api/services/switch/turn_on")]);
+        network.Authorizations.ShouldBe(["Bearer token"]);
     }
 
     [Fact]
@@ -305,8 +364,20 @@ public class RegistrationTests
     {
         private readonly Lock _gate = new();
         private readonly List<Uri> _requests = [];
+        private readonly List<string?> _authorizations = [];
 
         public TaskCompletionSource<Uri> FirstRequest { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public IReadOnlyList<string?> Authorizations
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return [.. _authorizations];
+                }
+            }
+        }
 
         public IReadOnlyList<Uri> Requests
         {
@@ -324,6 +395,7 @@ public class RegistrationTests
             lock (_gate)
             {
                 _requests.Add(request.RequestUri!);
+                _authorizations.Add(request.Headers.Authorization?.ToString());
             }
 
             FirstRequest.TrySetResult(request.RequestUri!);
