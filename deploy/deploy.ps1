@@ -45,7 +45,8 @@ Send-Repo $uiRepo 'hearth-ui'
 Write-Host 'Building and restarting on the Pi (the first build takes several minutes)...'
 # --pull fetches the current base images (dotnet/sdk, dotnet/aspnet, node, nginx) on every build, so
 # their security fixes reach the Pi; without it Docker keeps reusing the copies it cached first.
-ssh $target 'cd /opt/hearth/hearth-services/deploy && docker compose build --pull && docker compose up -d && sudo systemctl restart hearth-kiosk'
+# Each build leaves the previous images behind untagged; prune them so the SD card doesn't fill.
+ssh $target 'cd /opt/hearth/hearth-services/deploy && docker compose build --pull && docker compose up -d && docker image prune -f >/dev/null && sudo systemctl restart hearth-kiosk'
 if ($LASTEXITCODE -ne 0) { throw 'remote build or restart failed' }
 
 Write-Host 'Deployed.'

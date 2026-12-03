@@ -10,7 +10,8 @@
   setting names are listed.
 
   Run it from your own PowerShell, not from a sandbox: the sandbox sees a different secrets store.
-  The backend on the Pi reads the file when its container starts, so deploy (or restart) afterwards.
+  The backend on the Pi reads the file only when its container is created, so deploy afterwards
+  (a plain `docker compose restart` keeps the old values; `docker compose up -d` picks them up).
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\deploy\push-env.ps1

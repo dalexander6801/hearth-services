@@ -24,6 +24,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
 });
 builder.Services.AddSignalR().AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(enums));
 builder.Services.AddHostedService<HubBroadcaster>();
+builder.Services.AddHostedService<TimerSweeper>();
 builder.Services.AddMapTileRationing();
 builder.Services.AddOpenApi();
 

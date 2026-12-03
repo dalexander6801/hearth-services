@@ -12,6 +12,8 @@ COPY src/Hearth.Infrastructure/Hearth.Infrastructure.csproj src/Hearth.Infrastru
 COPY src/Hearth.Api/Hearth.Api.csproj src/Hearth.Api/
 RUN dotnet restore src/Hearth.Api/Hearth.Api.csproj
 
+# The analyzer settings: without them the build applies stricter defaults than CI and fails.
+COPY .editorconfig ./
 COPY src/ src/
 RUN dotnet publish src/Hearth.Api/Hearth.Api.csproj -c Release -o /app --no-restore
 

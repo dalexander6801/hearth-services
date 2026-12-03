@@ -70,8 +70,8 @@ fi
 
 echo "== Bluetooth"
 # The API container runs as uid 1654 and talks to BlueZ over the host's system bus (see
-# deploy/docker-compose.yml). BlueZ's bus policy lets any user call it, but the bus looks up the
-# caller's groups, so that uid gets a real (locked, login-less) account here.
+# deploy/docker-compose.yml). BlueZ's bus policy lets any user call it, but the bus drops a
+# connection from a uid that has no account, so that uid gets a real (locked, login-less) one here.
 if ! getent group 1654 >/dev/null; then
   sudo groupadd --system --gid 1654 hearth-app
 fi
@@ -86,10 +86,17 @@ sudo rfkill unblock bluetooth || true
 sudo mkdir -p /etc/systemd/system/bluealsa.service.d
 printf '[Service]\nExecStart=\nExecStart=/usr/bin/bluealsa -p a2dp-source\n' |
   sudo tee /etc/systemd/system/bluealsa.service.d/hearth.conf >/dev/null
-# On the desktop edition, PipeWire's session manager would claim Bluetooth audio for the kiosk
-# user's session too; the panel uses bluez-alsa instead. To undo: sudo systemctl --global unmask wireplumber
-if [ -f /usr/lib/systemd/user/wireplumber.service ]; then
-  sudo systemctl --global mask wireplumber.service
+sudo systemctl daemon-reload
+sudo systemctl restart bluealsa
+# bluealsa-aplay plays what phones send to the Pi; with no sink profile there is nothing to play.
+sudo systemctl disable --now bluealsa-aplay 2>/dev/null || true
+# On the desktop edition, PipeWire's session manager (WirePlumber) would claim Bluetooth audio for
+# the kiosk's session too. The panel uses bluez-alsa for that, so WirePlumber is told to leave
+# Bluetooth alone; it still handles the screen's own sound. To undo: delete the file and reboot.
+if [ -d /usr/share/wireplumber/bluetooth.lua.d ]; then
+  sudo mkdir -p /etc/wireplumber/bluetooth.lua.d
+  echo 'bluez_monitor.enabled = false' |
+    sudo tee /etc/wireplumber/bluetooth.lua.d/51-hearth-no-bluez.lua >/dev/null
 fi
 
 echo "== Spotify speaker"
@@ -128,11 +135,9 @@ audio_device: bluealsa
 initial_volume: 60
 # Only reachable through the signed-in account, not announced to everyone on the network.
 zeroconf_enabled: false
+# Signed in once with a code (deploy/speaker-login.ps1 shows the link); opens no port to do it.
 credentials:
-  type: interactive
-  interactive:
-    # deploy/speaker-login.ps1 forwards this port from the PC for the one-time sign-in.
-    callback_port: 36842
+  type: device_auth
 EOF
 sudo install -m 644 "$(dirname "$0")/hearth-speaker.service" /etc/systemd/system/hearth-speaker.service
 
@@ -140,11 +145,14 @@ echo "== Kiosk service"
 sudo install -m 644 "$(dirname "$0")/hearth-kiosk.service" /etc/systemd/system/hearth-kiosk.service
 # The deploy script restarts the kiosk, and speaker-login.ps1 the speaker; allow just those
 # without a password.
+# Checked before it is installed: a broken sudoers file would lock sudo out entirely.
+sudoers="$(mktemp)"
 printf '%s\n' \
   "$USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart hearth-kiosk" \
-  "$USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart hearth-speaker" |
-  sudo tee /etc/sudoers.d/hearth-kiosk >/dev/null
-sudo chmod 440 /etc/sudoers.d/hearth-kiosk
+  "$USER ALL=(root) NOPASSWD: /usr/bin/systemctl restart hearth-speaker" >"$sudoers"
+sudo visudo -cqf "$sudoers"
+sudo install -m 440 -o root -g root "$sudoers" /etc/sudoers.d/hearth-kiosk
+rm -f "$sudoers"
 # A desktop login (LightDM on the desktop edition) would fight the kiosk for the screen.
 if [ -L /etc/systemd/system/display-manager.service ]; then
   manager="$(basename "$(readlink -f /etc/systemd/system/display-manager.service)" .service)"
@@ -162,5 +170,5 @@ sudo mkdir -p /etc/systemd/system.conf.d
 printf '[Manager]\nRuntimeWatchdogSec=15s\n' | sudo tee /etc/systemd/system.conf.d/watchdog.conf >/dev/null
 
 echo
-echo "Done. Deploy from the PC (deploy/deploy.ps1), then reboot the Pi to start the kiosk."
+echo "Done. Reboot the Pi (sudo reboot) to start the kiosk, then deploy from the PC (deploy/deploy.ps1)."
 echo "To play Spotify through Bluetooth speakers, sign the panel in once: deploy/speaker-login.ps1 on the PC."

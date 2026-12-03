@@ -11,7 +11,8 @@ User=hearth-speaker
 Group=hearth-speaker
 # The audio group may use bluez-alsa's D-Bus service.
 SupplementaryGroups=audio
-ExecStart=/usr/local/bin/go-librespot -config_dir /var/lib/hearth-speaker
+# Two dashes: it parses flags GNU-style, so "-config_dir" would read as "-c onfig_dir" and fail.
+ExecStart=/usr/local/bin/go-librespot --config_dir /var/lib/hearth-speaker
 Restart=always
 RestartSec=5
 

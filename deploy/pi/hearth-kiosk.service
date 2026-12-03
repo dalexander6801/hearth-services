@@ -17,6 +17,9 @@ StandardInput=tty-fail
 UtmpIdentifier=tty1
 UtmpMode=user
 Environment=XDG_SESSION_TYPE=wayland
+# At boot the containers may still be starting; give the panel's web server up to a minute, so the
+# browser opens on the panel rather than on a "can't connect" page. Starts anyway after that.
+ExecStartPre=/bin/sh -c 'for i in $(seq 60); do curl -fs -o /dev/null http://localhost:8080/ && exit 0; sleep 1; done; exit 0'
 # -s lets Ctrl+Alt+Fn switch to a console when a keyboard is attached for maintenance.
 ExecStart=/usr/bin/cage -s -- /usr/bin/chromium \
   --kiosk --ozone-platform=wayland \

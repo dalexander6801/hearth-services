@@ -110,6 +110,40 @@ public class SchedulingTests
         timers.Add(null, 60).ShouldBeNull();
     }
 
+    [Fact]
+    public void A_finished_timer_is_cleared_once_it_has_shown_done_long_enough()
+    {
+        var store = new StateStore();
+        var start = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        var longAgo = new TimerService(store, new FixedTime(start)).Add("Eggs", 60)!;
+        var lately = new TimerService(store, new FixedTime(start.AddMinutes(5))).Add("Tea", 60)!;
+        var running = new TimerService(store, new FixedTime(start.AddMinutes(5))).Add("Bread", 3600)!;
+
+        // 10 minutes and 1 second after Eggs ended; Tea ended only 5 minutes ago.
+        var timers = new TimerService(store, new FixedTime(start.AddMinutes(11).AddSeconds(1)));
+
+        timers.RemoveFinished().ShouldBe(1);
+        store.Current.Timers.Timers.ShouldBe([lately, running]);
+        timers.RemoveFinished().ShouldBe(0);
+    }
+
+    [Fact]
+    public void Long_finished_timers_do_not_count_against_the_cap()
+    {
+        var store = new StateStore();
+        var start = new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        var earlier = new TimerService(store, new FixedTime(start));
+        for (var i = 0; i < TimerService.MaxTimers; i++)
+        {
+            earlier.Add(null, 60).ShouldNotBeNull();
+        }
+
+        var later = new TimerService(store, new FixedTime(start.AddHours(1)));
+
+        later.Add("Pasta", 600).ShouldNotBeNull();
+        store.Current.Timers.Timers.Select(t => t.Label).ShouldBe(["Pasta"]);
+    }
+
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => now;

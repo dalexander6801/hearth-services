@@ -1,10 +1,9 @@
 # Runs on the Pi from /opt/hearth/hearth-services/deploy, with hearth-ui checked out beside
 # hearth-services. deploy.ps1 puts both there and runs `docker compose build --pull` and
 # `docker compose up -d`.
-# Not yet run on a Pi.
 #
-# Memory limits need the kernel's memory cgroup. If Raspberry Pi OS has it switched off, Docker
-# warns that the limit is discarded and runs the container without one.
+# Memory limits need the kernel's memory cgroup. Raspberry Pi OS switches it off by default
+# (cgroup_disable=memory), so Docker warns that the limit is discarded and runs without one.
 x-logging: &logging
   # Bounded logs, so a chatty container cannot fill the SD card or SSD.
   driver: json-file
