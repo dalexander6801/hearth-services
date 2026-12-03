@@ -223,3 +223,25 @@ public sealed class SpotifyAdapterTests : IDisposable
         }
     }
 }
+
+public class SpotifyRetryAfterTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 1, 5, 12, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData(null, 30)]
+    [InlineData(0, 5)]
+    [InlineData(12, 12)]
+    [InlineData(86400, 3600)]
+    public void Waits_as_asked_within_bounds(int? seconds, int expectedSeconds)
+    {
+        var header = seconds is { } s ? new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(s)) : null;
+        SpotifyMedia.RetryDelay(header, Now).ShouldBe(TimeSpan.FromSeconds(expectedSeconds));
+    }
+
+    [Fact]
+    public void Understands_a_date()
+    {
+        SpotifyMedia.RetryDelay(new System.Net.Http.Headers.RetryConditionHeaderValue(Now.AddMinutes(2)), Now).ShouldBe(TimeSpan.FromMinutes(2));
+    }
+}

@@ -1,4 +1,4 @@
-﻿using Hearth.Application;
+using Hearth.Application;
 
 namespace Hearth.Api;
 

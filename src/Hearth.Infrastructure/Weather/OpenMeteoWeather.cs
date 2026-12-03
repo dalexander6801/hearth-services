@@ -132,9 +132,21 @@ public sealed partial class OpenMeteoWeather(
     public const string HttpClientName = "open-meteo";
 
     private static readonly TimeSpan MinimumRefresh = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan FirstRetry = TimeSpan.FromSeconds(15);
 
-    /// <summary>The configured refresh interval, but at least a minute: PeriodicTimer refuses zero or less.</summary>
+    /// <summary>The configured refresh interval, but at least a minute.</summary>
     internal static TimeSpan Interval(TimeSpan configured) => configured < MinimumRefresh ? MinimumRefresh : configured;
+
+    /// <summary>
+    /// How long to wait after <paramref name="failures"/> failed fetches in a row: 15 seconds, then 30,
+    /// a minute and so on, never longer than the usual interval. At boot the network is often not up
+    /// yet, and the stand-in forecast should not stay on the wall for a whole interval because of it.
+    /// </summary>
+    internal static TimeSpan RetryDelay(int failures, TimeSpan every)
+    {
+        var delay = FirstRetry * Math.Pow(2, Math.Clamp(failures - 1, 0, 10));
+        return delay < every ? delay : every;
+    }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -155,8 +167,8 @@ public sealed partial class OpenMeteoWeather(
         }
 
         var hasForecast = false;
-        using var timer = new PeriodicTimer(every, time);
-        do
+        var failures = 0;
+        while (true)
         {
             try
             {
@@ -168,15 +180,18 @@ public sealed partial class OpenMeteoWeather(
                 store.Update(state => state with { Weather = weather });
                 integrations.Report(Integrations.Weather, IntegrationStatus.Ok);
                 hasForecast = true;
+                failures = 0;
             }
             catch (Exception ex) when (ex.IsRecoverable(stoppingToken))
             {
                 LogFetchFailed(logger, ex);
+                failures++;
                 // A stale real forecast is still useful; with none at all the card shows sample data.
                 integrations.Report(Integrations.Weather, hasForecast ? IntegrationStatus.Degraded : IntegrationStatus.Offline, "Forecast service unreachable");
             }
+
+            await Task.Delay(failures == 0 ? every : RetryDelay(failures, every), time, stoppingToken);
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not refresh the weather forecast")]

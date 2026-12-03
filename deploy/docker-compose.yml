@@ -29,6 +29,8 @@ services:
       ASPNETCORE_URLS: http://127.0.0.1:5210
       Spotify__TokenFile: /data/spotify-token.json
       Bluetooth__Enabled: "true"
+      # Which speaker to reconnect after a restart (addresses only).
+      Bluetooth__StateFile: /data/bluetooth.json
       DBUS_SYSTEM_BUS_ADDRESS: unix:path=/run/dbus/system_bus_socket
     # Runs as the image's non-root `app` user on a high port, so it needs no capabilities at all.
     cap_drop:

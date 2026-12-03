@@ -128,37 +128,8 @@ public sealed partial class SpotifyTokens(
     internal static string SavedTokenJson(string configured, string refreshToken) =>
         JsonSerializer.Serialize(new SavedToken(Hash(configured), refreshToken));
 
-    /// <summary>
-    /// Writes <paramref name="json"/> to a temporary file beside <paramref name="path"/> and moves it into
-    /// place, so a crash or power cut leaves either the old file or the new one, never half of one.
-    /// Readable by the owner only, where the platform has such permissions.
-    /// </summary>
-    internal static void WriteTokenFile(string path, string json)
-    {
-        var folder = Path.GetDirectoryName(Path.GetFullPath(path))!;
-        Directory.CreateDirectory(folder);
-        var temporary = Path.Combine(folder, $".{Path.GetFileName(path)}.{Guid.NewGuid():N}.tmp");
-        var file = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write, Share = FileShare.None };
-        if (!OperatingSystem.IsWindows())
-        {
-            file.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        }
-
-        try
-        {
-            using (var stream = new FileStream(temporary, file))
-            {
-                stream.Write(Encoding.UTF8.GetBytes(json));
-                stream.Flush(flushToDisk: true);
-            }
-
-            File.Move(temporary, path, overwrite: true);
-        }
-        finally
-        {
-            File.Delete(temporary);
-        }
-    }
+    /// <summary>Saves the token file atomically and readable by the owner only (<see cref="AtomicFile.Write"/>).</summary>
+    internal static void WriteTokenFile(string path, string json) => AtomicFile.Write(path, json);
 
     private static string ChooseRefreshToken(string configured, SavedToken? saved) =>
         saved is { RefreshToken.Length: > 0 } && saved.ConfiguredHash == Hash(configured) ? saved.RefreshToken : configured;
@@ -219,6 +190,9 @@ public sealed partial class SpotifyTokens(
         var configured = settings.RefreshToken!;
         var refreshToken = await RefreshTokenAsync(configured, settings.TokenFilePath, cancellationToken);
 
+        // Not cancellable once sent (the client's timeout still bounds it): Spotify may answer with a new
+        // refresh token and retire the one just sent, so a reply dropped because a panel's request was
+        // abandoned would lose the sign-in.
         using var client = httpClients.CreateClient(SpotifyMedia.HttpClientName);
         using var body = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -226,15 +200,15 @@ public sealed partial class SpotifyTokens(
             ["refresh_token"] = refreshToken,
             ["client_id"] = settings.ClientId!,
         });
-        using var response = await client.PostAsync(TokenUri, body, cancellationToken);
+        using var response = await client.PostAsync(TokenUri, body, CancellationToken.None);
         if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized)
         {
-            var error = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken);
+            var error = await response.Content.ReadFromJsonAsync<TokenResponse>(CancellationToken.None);
             throw new SpotifySignInExpiredException($"Spotify refused the refresh token ({error?.Error ?? "no reason given"}).");
         }
 
         response.EnsureSuccessStatusCode();
-        var tokens = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken)
+        var tokens = await response.Content.ReadFromJsonAsync<TokenResponse>(CancellationToken.None)
             ?? throw new JsonException("Empty token response.");
         _accessToken = tokens.AccessToken ?? throw new JsonException("No access token in the response.");
         // Refresh a minute early, so a request never goes out with a token about to lapse.

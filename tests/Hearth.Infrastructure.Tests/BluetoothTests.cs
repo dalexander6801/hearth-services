@@ -125,9 +125,23 @@ public class BluezMapperTests
 
     [Theory]
     [InlineData("org.bluez.Error.AuthenticationFailed", null, "Pairing failed")]
+    [InlineData("org.bluez.Error.AuthenticationRejected", "Authentication Rejected", "Pairing failed")]
+    // BlueZ before 5.65: the system's error text.
     [InlineData("org.bluez.Error.Failed", "Host is down", "Couldn't reach it")]
+    [InlineData("org.bluez.Error.Failed", "Connection refused", "Couldn't reach it")]
+    // BlueZ 5.65 and later (Raspberry Pi OS Bookworm has 5.66): a code in the message.
+    [InlineData("org.bluez.Error.Failed", "br-connection-page-timeout", "Couldn't reach it")]
+    [InlineData("org.bluez.Error.Failed", "br-connection-refused", "Couldn't reach it")]
+    [InlineData("org.bluez.Error.Failed", "br-connection-abort-by-remote", "Couldn't reach it")]
     [InlineData("org.bluez.Error.Failed", "br-connection-profile-unavailable", "speaker service")]
+    [InlineData("org.bluez.Error.NotAvailable", "br-connection-profile-unavailable", "speaker service")]
+    [InlineData("org.bluez.Error.InProgress", "br-connection-busy", "Still connecting")]
+    [InlineData("org.bluez.Error.InProgress", "In Progress", "Still connecting")]
+    [InlineData("org.bluez.Error.Failed", "br-connection-key-missing", "pair again")]
+    [InlineData("org.bluez.Error.NotReady", "br-connection-adapter-not-powered", "switched off")]
+    [InlineData("org.bluez.Error.Failed", "br-connection-not-supported", "can't play sound")]
     [InlineData("org.freedesktop.DBus.Error.AccessDenied", null, "isn't allowed")]
+    [InlineData("org.bluez.Error.Failed", "br-connection-unknown", "Couldn't connect")]
     [InlineData("org.bluez.Error.Whatever", "x", "Couldn't connect")]
     public void Explains_BlueZ_errors_in_words(string error, string? message, string expected)
     {
@@ -154,19 +168,29 @@ public sealed class BluezBluetoothTests : IAsyncLifetime
     private readonly StateStore _store = new();
     private readonly FakeBluez _bus = new();
     private readonly BluezBluetooth _bluetooth;
+    private int _connects;
 
     public BluezBluetoothTests()
     {
-        _bluetooth = new BluezBluetooth(_store, new IntegrationRegistry(_store), Options.Create(new BluetoothOptions { Enabled = true }), TimeProvider.System, NullLogger<BluezBluetooth>.Instance)
+        _bluetooth = Create(new BluetoothOptions { Enabled = true });
+    }
+
+    private BluezBluetooth Create(BluetoothOptions options) =>
+        new(_store, new IntegrationRegistry(_store), Options.Create(options), TimeProvider.System, NullLogger<BluezBluetooth>.Instance)
         {
-            ConnectBus = _ => Task.FromResult<IBluezBus>(_bus),
+            ConnectBus = _ =>
+            {
+                Interlocked.Increment(ref _connects);
+                return Task.FromResult<IBluezBus>(_bus);
+            },
             FastPoll = TimeSpan.FromMilliseconds(20),
             SlowPoll = TimeSpan.FromMilliseconds(50),
             RetryDelay = TimeSpan.FromMilliseconds(50),
             ReconnectEvery = TimeSpan.FromHours(1),
             ReconnectAfterStart = TimeSpan.FromHours(1),
         };
-    }
+
+    private Integration BluetoothHealth => _store.Current.System.Integrations.Single(i => i.Id == "bluetooth");
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
@@ -260,8 +284,8 @@ public sealed class BluezBluetoothTests : IAsyncLifetime
 
         (await _bluetooth.ForgetAsync(Speaker, Ct)).ShouldBeTrue();
 
-        _bus.Calls.ShouldBe([$"RemoveDevice {FakeBluez.PathOf(Speaker)}"]);
         await EventuallyAsync(() => Device(Speaker) is null);
+        _bus.Calls.ShouldBe([$"RemoveDevice {FakeBluez.PathOf(Speaker)}"]);
     }
 
     [Fact]
@@ -278,19 +302,121 @@ public sealed class BluezBluetoothTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Reconnects_a_paired_speaker_by_itself_but_not_one_disconnected_on_purpose()
+    public async Task Reconnects_the_last_speaker_by_itself_but_not_one_disconnected_on_purpose()
     {
         _bluetooth.ReconnectEvery = TimeSpan.FromMilliseconds(30);
         _bluetooth.ReconnectAfterStart = TimeSpan.Zero;
         _bus.Add(Speaker, "Speaker", paired: true, trusted: true);
+        _bus.Add(Other, "Other", paired: true, trusted: true);
         await StartAsync();
 
+        // None chosen yet: the panel doesn't guess which speaker is wanted.
+        await Task.Delay(200, Ct);
+        _bus.IsConnected(Speaker).ShouldBeFalse();
+        _bus.IsConnected(Other).ShouldBeFalse();
+
+        await _bluetooth.ConnectAsync(Speaker, Ct);
+        await EventuallyAsync(() => Device(Speaker) is { Connected: true, Busy: false });
+
+        // It goes out of range, then comes back.
+        _bus.Add(Speaker, "Speaker", paired: true, trusted: true);
+        await EventuallyAsync(() => _bus.Calls.Count(c => c == $"Connect {FakeBluez.PathOf(Speaker)}") == 2);
         await EventuallyAsync(() => Device(Speaker)?.Connected == true);
+        _bus.IsConnected(Other).ShouldBeFalse();
 
         await _bluetooth.DisconnectAsync(Speaker, Ct);
-        await EventuallyAsync(() => Device(Speaker)?.Connected == false);
+        await EventuallyAsync(() => Device(Speaker) is { Connected: false, Busy: false });
         await Task.Delay(200, Ct);
-        Device(Speaker)!.Connected.ShouldBeFalse();
+        _bus.IsConnected(Speaker).ShouldBeFalse();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Remembers_which_speaker_to_reconnect_across_a_restart(bool disconnectedOnPurpose)
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"hearth-bluetooth-{Guid.NewGuid():N}.json");
+        try
+        {
+            _bus.Add(Speaker, "Speaker", paired: true, trusted: true);
+            _bus.Add(Other, "Other", paired: true, trusted: true);
+            var options = new BluetoothOptions { Enabled = true, StateFile = file };
+
+            var before = Create(options);
+            await before.StartAsync(Ct);
+            await EventuallyAsync(() => Device(Speaker) is not null);
+            await before.ConnectAsync(Speaker, Ct);
+            await EventuallyAsync(() => Device(Speaker) is { Connected: true, Busy: false });
+            if (disconnectedOnPurpose)
+            {
+                await before.DisconnectAsync(Speaker, Ct);
+                await EventuallyAsync(() => Device(Speaker) is { Connected: false, Busy: false });
+            }
+
+            await before.StopAsync(CancellationToken.None);
+            before.Dispose();
+
+            // The panel restarts; the speaker lost its connection meanwhile.
+            _bus.Add(Speaker, "Speaker", paired: true, trusted: true);
+            var after = Create(options);
+            after.ReconnectAfterStart = TimeSpan.Zero;
+            after.ReconnectEvery = TimeSpan.FromMilliseconds(30);
+            await after.StartAsync(Ct);
+            try
+            {
+                if (disconnectedOnPurpose)
+                {
+                    await Task.Delay(300, Ct);
+                    _bus.IsConnected(Speaker).ShouldBeFalse();
+                }
+                else
+                {
+                    await EventuallyAsync(() => _bus.IsConnected(Speaker));
+                }
+
+                _bus.IsConnected(Other).ShouldBeFalse();
+            }
+            finally
+            {
+                await after.StopAsync(CancellationToken.None);
+                after.Dispose();
+            }
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Fact]
+    public async Task A_stopped_BlueZ_is_reported_and_picked_up_again_on_the_same_bus()
+    {
+        _bus.Add(Speaker, "Speaker", paired: true);
+        await StartAsync();
+
+        _bus.FailReads(new DBusErrorReplyException("org.freedesktop.DBus.Error.ServiceUnknown", "The name is not activatable"));
+        await EventuallyAsync(() => !_store.Current.Bluetooth.Available);
+        BluetoothHealth.Detail.ShouldBe("The Pi's Bluetooth service isn't running");
+
+        _bus.FailReads(null);
+        await EventuallyAsync(() => _store.Current.Bluetooth.Available && Device(Speaker) is not null);
+        _connects.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_slow_read_keeps_what_the_panel_shows()
+    {
+        _bus.Add(Speaker, "Speaker", paired: true);
+        await StartAsync();
+
+        _bus.FailReads(new TimeoutException());
+        await EventuallyAsync(() => BluetoothHealth.Status == IntegrationStatus.Degraded);
+        _store.Current.Bluetooth.Available.ShouldBeTrue();
+        Device(Speaker).ShouldNotBeNull();
+
+        _bus.FailReads(null);
+        await EventuallyAsync(() => BluetoothHealth.Status == IntegrationStatus.Ok);
+        _connects.ShouldBe(1);
     }
 
     [Fact]
@@ -326,8 +452,26 @@ public sealed class BluezBluetoothTests : IAsyncLifetime
         private readonly Dictionary<string, Exception?> _failures = [];
         private readonly Dictionary<string, TaskCompletionSource> _holds = [];
         private readonly List<string> _calls = [];
+        private Exception? _readFailure;
 
         public bool Discovering { get; set; }
+
+        public bool IsConnected(string address)
+        {
+            lock (_gate)
+            {
+                return _devices.TryGetValue(address, out var device) && device.Connected;
+            }
+        }
+
+        /// <summary>Makes every read of BlueZ's objects fail with <paramref name="exception"/>, or work again with null.</summary>
+        public void FailReads(Exception? exception)
+        {
+            lock (_gate)
+            {
+                _readFailure = exception;
+            }
+        }
 
         public IReadOnlyList<string> Calls
         {
@@ -373,6 +517,11 @@ public sealed class BluezBluetoothTests : IAsyncLifetime
         {
             lock (_gate)
             {
+                if (_readFailure is { } failure)
+                {
+                    return Task.FromException<IReadOnlyList<BluezObject>>(failure);
+                }
+
                 IReadOnlyList<BluezObject> objects =
                 [
                     BluezMapperTests.AdapterObject(discovering: Discovering),

@@ -128,6 +128,18 @@ public class OpenMeteoLoopTests
         OpenMeteoWeather.Interval(TimeSpan.FromMinutes(configuredMinutes)).ShouldBe(TimeSpan.FromMinutes(expectedMinutes));
     }
 
+    [Theory]
+    [InlineData(1, 15)]
+    [InlineData(2, 30)]
+    [InlineData(3, 60)]
+    [InlineData(6, 480)]
+    [InlineData(7, 600)]
+    [InlineData(1000, 600)]
+    public void A_failed_fetch_is_retried_soon_then_less_often(int failures, int expectedSeconds)
+    {
+        OpenMeteoWeather.RetryDelay(failures, TimeSpan.FromMinutes(10)).ShouldBe(TimeSpan.FromSeconds(expectedSeconds));
+    }
+
     private static Integration? Weather(StateStore store) =>
         store.Current.System.Integrations.SingleOrDefault(i => i.Id == Integrations.Weather.Id);
 

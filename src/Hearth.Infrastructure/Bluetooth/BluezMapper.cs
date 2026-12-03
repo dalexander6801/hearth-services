@@ -98,10 +98,45 @@ internal static class BluezMapper
         return new BluetoothState(snapshot.Powered, snapshot.Discovering, BluetoothState.Ordered(devices));
     }
 
-    /// <summary>A BlueZ error reply, in words for the panel.</summary>
+    /// <summary>
+    /// A BlueZ error reply, in words for the panel. Since 5.65 BlueZ explains a failed connection with a
+    /// code in the message (<c>br-connection-page-timeout</c>, sometimes under NotAvailable or InProgress
+    /// rather than Failed); older versions send the system's error text ("Host is down").
+    /// </summary>
     public static string Problem(string errorName, string? message)
     {
         var detail = message ?? "";
+        if (Mentions(detail, "profile-unavailable", "Protocol not available"))
+        {
+            // No A2DP source to connect to: bluez-alsa is not running on the Pi.
+            return "It answered, but the panel's speaker service isn't running.";
+        }
+
+        if (Mentions(detail, "key-missing"))
+        {
+            return "It no longer knows the panel. Forget it, then pair again.";
+        }
+
+        if (Mentions(detail, "adapter-not-powered"))
+        {
+            return "The panel's Bluetooth is switched off.";
+        }
+
+        if (Mentions(detail, "not-supported"))
+        {
+            return "It can't play sound from the panel.";
+        }
+
+        if (errorName == "org.bluez.Error.InProgress" || Mentions(detail, "connection-busy"))
+        {
+            return "Still connecting…";
+        }
+
+        if (Mentions(detail, "Host is down", "Page Timeout", "page-timeout", "refused", "abort-by-remote", "timed out"))
+        {
+            return "Couldn't reach it. Is it on and nearby?";
+        }
+
         return errorName switch
         {
             "org.bluez.Error.AuthenticationFailed" or "org.bluez.Error.AuthenticationRejected"
@@ -109,10 +144,6 @@ internal static class BluezMapper
                 => "Pairing failed. Put the speaker in pairing mode and try again.",
             "org.bluez.Error.ConnectionAttemptFailed" or "org.bluez.Error.PageTimeout"
                 => "Couldn't reach it. Is it on and nearby?",
-            "org.bluez.Error.Failed" when Mentions(detail, "Host is down", "Page Timeout", "page-timeout", "Connection refused")
-                => "Couldn't reach it. Is it on and nearby?",
-            "org.bluez.Error.Failed" when Mentions(detail, "profile-unavailable", "Protocol not available")
-                => "It answered, but the panel's speaker service isn't running.",
             "org.bluez.Error.DoesNotExist" or "org.freedesktop.DBus.Error.UnknownObject"
                 => "It's out of range now. Search again.",
             "org.freedesktop.DBus.Error.AccessDenied"

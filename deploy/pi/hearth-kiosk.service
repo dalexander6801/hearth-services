@@ -17,17 +17,24 @@ StandardInput=tty-fail
 UtmpIdentifier=tty1
 UtmpMode=user
 Environment=XDG_SESSION_TYPE=wayland
+# Cage and Chromium report their errors here (journalctl -u hearth-kiosk), not on the screen's console.
+StandardOutput=journal
+StandardError=journal
 # At boot the containers may still be starting; give the panel's web server up to a minute, so the
 # browser opens on the panel rather than on a "can't connect" page. Starts anyway after that.
 ExecStartPre=/bin/sh -c 'for i in $(seq 60); do curl -fs -o /dev/null http://localhost:8080/ && exit 0; sleep 1; done; exit 0'
-# -s lets Ctrl+Alt+Fn switch to a console when a keyboard is attached for maintenance.
-ExecStart=/usr/bin/cage -s -- /usr/bin/chromium \
+# Waits for a screen first: with none connected, Cage and Chromium never show the page and keep a
+# CPU core busy between them. The wait is in ExecStart so the unit counts as started and
+# "systemctl restart" (deploy.ps1) returns at once. -s lets Ctrl+Alt+Fn switch to a console when a
+# keyboard is attached for maintenance.
+ExecStart=/bin/sh -c 'until grep -qsx connected /sys/class/drm/card*-*/status; do sleep 2; done; \
+  exec /usr/bin/cage -s -- /usr/bin/chromium \
   --kiosk --ozone-platform=wayland \
   --no-first-run --noerrdialogs --disable-infobars --disable-session-crashed-bubble \
   --disable-pinch --overscroll-history-navigation=0 --disable-features=Translate \
   --autoplay-policy=no-user-gesture-required \
   --password-store=basic \
-  http://localhost:8080
+  http://localhost:8080'
 Restart=always
 RestartSec=3
 

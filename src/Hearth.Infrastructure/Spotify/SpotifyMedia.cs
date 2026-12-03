@@ -32,6 +32,8 @@ public sealed partial class SpotifyMedia(
     private static readonly TimeSpan WhileIdle = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan DevicesEvery = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan AfterSignInExpired = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan MinRetryDelay = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromHours(1);
 
     private readonly SemaphoreSlim _poke = new(0, 1);
     private IReadOnlyList<MediaDevice> _devices = [];
@@ -149,6 +151,16 @@ public sealed partial class SpotifyMedia(
         return published is { IsPlaying: true } ? WhilePlaying : WhileIdle;
     }
 
+    /// <summary>
+    /// How long to wait after a 429, from its Retry-After (seconds or a date). Kept between 5 seconds,
+    /// so a "0" can't turn the loop into a flood, and an hour, so a long ban is checked on now and then.
+    /// </summary>
+    internal static TimeSpan RetryDelay(RetryConditionHeaderValue? retryAfter, DateTimeOffset now)
+    {
+        var delay = retryAfter?.Delta ?? (retryAfter?.Date is { } date ? date - now : TimeSpan.FromSeconds(30));
+        return delay < MinRetryDelay ? MinRetryDelay : delay > MaxRetryDelay ? MaxRetryDelay : delay;
+    }
+
     /// <summary>A GET with one retry on an expired access token. Null for 204 No Content (nothing active).</summary>
     private async Task<JsonDocument?> GetAsync(string path, CancellationToken cancellationToken)
     {
@@ -202,7 +214,7 @@ public sealed partial class SpotifyMedia(
 
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
-                _retryAfter = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(30);
+                _retryAfter = RetryDelay(response.Headers.RetryAfter, time.GetUtcNow());
                 response.Dispose();
                 throw new HttpRequestException("Spotify rate limit", null, HttpStatusCode.TooManyRequests);
             }

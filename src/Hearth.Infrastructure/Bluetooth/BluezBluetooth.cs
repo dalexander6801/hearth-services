@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Hearth.Application;
 using Hearth.Domain;
 using Microsoft.Extensions.Hosting;
@@ -18,6 +19,13 @@ public sealed class BluetoothOptions
 
     /// <summary>The system bus; null for the standard one (DBUS_SYSTEM_BUS_ADDRESS, else /run/dbus/system_bus_socket).</summary>
     public string? BusAddress { get; set; }
+
+    /// <summary>
+    /// Where the panel remembers, across restarts, which speaker to reconnect and which were disconnected
+    /// on purpose. Null keeps that in memory only: after a restart nothing is reconnected until a speaker
+    /// is chosen again.
+    /// </summary>
+    public string? StateFile { get; set; }
 }
 
 /// <summary>
@@ -36,6 +44,10 @@ public sealed partial class BluezBluetooth(
     private const string DeviceInterface = BluezMapper.DeviceInterface;
     private const string AdapterInterface = BluezMapper.AdapterInterface;
 
+    /// <summary>Nobody owns the org.bluez name: bluetoothd is starting, restarting or stopped.</summary>
+    private const string ServiceUnknown = "org.freedesktop.DBus.Error.ServiceUnknown";
+
+    /// <summary>Guards the fields below it that commands, background work and the poll loop share.</summary>
     private readonly Lock _gate = new();
     private readonly HashSet<string> _busy = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _problems = new(StringComparer.OrdinalIgnoreCase);
@@ -43,15 +55,23 @@ public sealed partial class BluezBluetooth(
     /// <summary>Speakers someone disconnected on purpose; the panel does not reconnect those by itself.</summary>
     private readonly HashSet<string> _leftAlone = new(StringComparer.OrdinalIgnoreCase);
 
+    private DateTimeOffset? _scanUntil;
+
+    /// <summary>The speaker to reconnect by itself; null until one has been connected.</summary>
+    private string? _lastConnected;
+
     /// <summary>One pairing or connection at a time: BlueZ copes badly with several at once on one adapter.</summary>
     private readonly SemaphoreSlim _work = new(1, 1);
 
     private readonly SemaphoreSlim _wake = new(0);
+
+    /// <summary>One save at a time, so the newest state is always the one left in the file.</summary>
+    private readonly Lock _saveGate = new();
+    private string? _saved;
+
     private IBluezBus? _bus;
     private BluezSnapshot _snapshot = BluezSnapshot.NoAdapter;
-    private DateTimeOffset? _scanUntil;
     private DateTimeOffset _nextReconnect;
-    private string? _lastConnected;
     private bool _triedPowerOn;
     private CancellationToken _stopping;
 
@@ -81,33 +101,74 @@ public sealed partial class BluezBluetooth(
     {
         _stopping = stoppingToken;
         _nextReconnect = time.GetUtcNow() + ReconnectAfterStart;
+        Load();
         integrations.Report(Integrations.Bluetooth, IntegrationStatus.Offline, "Connecting to the Pi's Bluetooth service");
         while (!stoppingToken.IsCancellationRequested)
         {
-            try
+            var wait = await PollOnceAsync(stoppingToken);
+            if (wait is null)
             {
-                _bus ??= await ConnectBus(stoppingToken);
-                await PollAsync(_bus, stoppingToken);
-            }
-            catch (Exception ex) when (ex.IsRecoverable(stoppingToken))
-            {
-                LogUnavailable(ex);
-                integrations.Report(Integrations.Bluetooth, IntegrationStatus.Offline, "Can't reach the Pi's Bluetooth service");
-                DropBus();
-                Publish(BluezSnapshot.NoAdapter);
-                await Task.Delay(RetryDelay, time, stoppingToken);
-                continue;
-            }
-
-            bool hurry;
-            lock (_gate)
-            {
-                hurry = _busy.Count > 0 || _snapshot.Discovering || _scanUntil is not null;
+                lock (_gate)
+                {
+                    wait = _busy.Count > 0 || _snapshot.Discovering || _scanUntil is not null ? FastPoll : SlowPoll;
+                }
             }
 
             // A command wakes the loop early, so the panel sees its effect within a moment.
-            await _wake.WaitAsync(hurry ? FastPoll : SlowPoll, stoppingToken);
+            await _wake.WaitAsync(wait.Value, stoppingToken);
         }
+    }
+
+    /// <summary>Reads BlueZ once. Returns how long to wait after a failure, or null to go on at the usual pace.</summary>
+    private async Task<TimeSpan?> PollOnceAsync(CancellationToken token)
+    {
+        if (_bus is null)
+        {
+            try
+            {
+                _bus = await ConnectBus(token);
+            }
+            catch (Exception ex) when (ex.IsRecoverable(token))
+            {
+                Unreachable(ex);
+                return RetryDelay;
+            }
+        }
+
+        try
+        {
+            await PollAsync(_bus, token);
+            return null;
+        }
+        catch (DBusErrorReplyException ex) when (ex.ErrorName == ServiceUnknown)
+        {
+            // The bus is fine; BlueZ is not on it. Its adapter comes back as a new object when it starts.
+            LogBluezNotRunning();
+            _triedPowerOn = false;
+            Publish(BluezSnapshot.NoAdapter);
+            integrations.Report(Integrations.Bluetooth, IntegrationStatus.Offline, "The Pi's Bluetooth service isn't running");
+        }
+        catch (Exception ex) when (ex is DBusErrorReplyException or TimeoutException && ex.IsRecoverable(token))
+        {
+            // BlueZ is there but slow or refused the read: keep showing what it said last.
+            LogReadFailed(ex is DBusErrorReplyException reply ? reply.ErrorName : "no answer in time");
+            integrations.Report(Integrations.Bluetooth, IntegrationStatus.Degraded, "Bluetooth isn't answering");
+        }
+        catch (Exception ex) when (ex.IsRecoverable(token))
+        {
+            // The connection to the bus broke (or something unexpected happened): start over with a new one.
+            Unreachable(ex);
+        }
+
+        return RetryDelay;
+    }
+
+    private void Unreachable(Exception exception)
+    {
+        LogUnavailable(exception);
+        DropBus();
+        Publish(BluezSnapshot.NoAdapter);
+        integrations.Report(Integrations.Bluetooth, IntegrationStatus.Offline, "Can't reach the Pi's Bluetooth service");
     }
 
     private async Task PollAsync(IBluezBus bus, CancellationToken token)
@@ -124,27 +185,51 @@ public sealed partial class BluezBluetooth(
         if (!snapshot.Powered && !_triedPowerOn)
         {
             _triedPowerOn = true;
-            await bus.SetFlagAsync(adapter, AdapterInterface, "Powered", true, token);
-            snapshot = BluezMapper.Read(await bus.GetObjectsAsync(token), options.Value.Adapter);
-        }
-
-        var now = time.GetUtcNow();
-        if (_scanUntil is { } until && now >= until)
-        {
-            _scanUntil = null;
-            if (snapshot.Discovering)
+            try
             {
-                await StopDiscoveryAsync(bus, adapter, token);
-                snapshot = snapshot with { Discovering = false };
+                await bus.SetFlagAsync(adapter, AdapterInterface, "Powered", true, token);
+                snapshot = BluezMapper.Read(await bus.GetObjectsAsync(token), options.Value.Adapter);
+            }
+            catch (DBusErrorReplyException ex)
+            {
+                // Blocked by rfkill, typically; reported below as switched off.
+                LogCommandFailed("Powered", ex.ErrorName);
             }
         }
 
-        if (snapshot.Devices.FirstOrDefault(d => d.Connected && d.Audio) is { } connected)
+        var now = time.GetUtcNow();
+        bool searchOver;
+        lock (_gate)
         {
-            _lastConnected = connected.Address;
+            searchOver = _scanUntil is { } until && now >= until;
+            if (searchOver)
+            {
+                _scanUntil = null;
+            }
+        }
+
+        if (searchOver && snapshot.Discovering)
+        {
+            await StopDiscoveryAsync(bus, adapter, token);
+            snapshot = snapshot with { Discovering = false };
+        }
+
+        lock (_gate)
+        {
+            foreach (var device in snapshot.Devices.Where(d => d.Connected))
+            {
+                // Connected after all (another attempt worked, or it came back by itself): nothing to report.
+                _problems.Remove(device.Address);
+            }
+
+            if (snapshot.Devices.FirstOrDefault(d => d.Connected && d.Audio) is { } connected)
+            {
+                _lastConnected = connected.Address;
+            }
         }
 
         Publish(snapshot);
+        SaveIfChanged();
         integrations.Report(
             Integrations.Bluetooth,
             snapshot.Powered ? IntegrationStatus.Ok : IntegrationStatus.Degraded,
@@ -164,16 +249,19 @@ public sealed partial class BluezBluetooth(
             return;
         }
 
+        lock (_gate)
+        {
+            _scanUntil = on ? time.GetUtcNow() + ScanLength : null;
+        }
+
         try
         {
             if (on)
             {
-                _scanUntil = time.GetUtcNow() + ScanLength;
                 await bus.CallAsync(adapter, AdapterInterface, "StartDiscovery", ConnectTimeout, cancellationToken);
             }
             else
             {
-                _scanUntil = null;
                 await StopDiscoveryAsync(bus, adapter, cancellationToken);
             }
         }
@@ -184,6 +272,11 @@ public sealed partial class BluezBluetooth(
         catch (DBusErrorReplyException ex)
         {
             LogCommandFailed(on ? "StartDiscovery" : "StopDiscovery", ex.ErrorName);
+        }
+        catch (Exception ex) when (ex.IsRecoverable(cancellationToken))
+        {
+            // The bus went away; the poll loop notices and reports it.
+            LogUnavailable(ex);
         }
 
         Wake();
@@ -200,38 +293,27 @@ public sealed partial class BluezBluetooth(
                 _leftAlone.Add(device.Address);
             }
 
-            await bus.CallAsync(device.Path, DeviceInterface, "Disconnect", ConnectTimeout, token);
+            await IgnoringAsync(bus.CallAsync(device.Path, DeviceInterface, "Disconnect", ConnectTimeout, token), "org.bluez.Error.NotConnected");
         });
 
-    public async Task<bool> ForgetAsync(string deviceId, CancellationToken cancellationToken)
-    {
-        if (Find(deviceId) is not { } device || _bus is not { } bus || _snapshot.AdapterPath is not { } adapter)
+    public Task<bool> ForgetAsync(string deviceId, CancellationToken cancellationToken) =>
+        StartAsync(deviceId, async (bus, device, token) =>
         {
-            return false;
-        }
+            if (_snapshot.AdapterPath is not { } adapter)
+            {
+                return;
+            }
 
-        try
-        {
-            await bus.RemoveDeviceAsync(adapter, device.Path, cancellationToken);
+            await bus.RemoveDeviceAsync(adapter, device.Path, token);
             lock (_gate)
             {
-                _problems.Remove(device.Address);
                 _leftAlone.Remove(device.Address);
                 if (string.Equals(_lastConnected, device.Address, StringComparison.OrdinalIgnoreCase))
                 {
                     _lastConnected = null;
                 }
             }
-        }
-        catch (DBusErrorReplyException ex)
-        {
-            LogCommandFailed("RemoveDevice", ex.ErrorName);
-            SetProblem(device.Address, BluezMapper.Problem(ex.ErrorName, ex.ErrorMessage));
-        }
-
-        Wake();
-        return true;
-    }
+        });
 
     private async Task ConnectDeviceAsync(IBluezBus bus, BluezDevice device, CancellationToken token)
     {
@@ -243,9 +325,13 @@ public sealed partial class BluezBluetooth(
         if (!device.Paired)
         {
             // Pairing while a search runs fails on many adapters, so the search ends here.
-            if (_snapshot is { Discovering: true, AdapterPath: { } adapter })
+            lock (_gate)
             {
                 _scanUntil = null;
+            }
+
+            if (_snapshot is { Discovering: true, AdapterPath: { } adapter })
+            {
                 await StopDiscoveryAsync(bus, adapter, token);
             }
 
@@ -259,16 +345,24 @@ public sealed partial class BluezBluetooth(
         }
 
         await IgnoringAsync(bus.CallAsync(device.Path, DeviceInterface, "Connect", ConnectTimeout, token), "org.bluez.Error.AlreadyConnected");
-        _lastConnected = device.Address;
+        lock (_gate)
+        {
+            _lastConnected = device.Address;
+        }
 
         // The panel plays through one speaker; bluez-alsa sends the sound to the newest connection.
-        foreach (var other in _snapshot.Devices.Where(d => d.Connected && d.Audio && d.Address != device.Address))
+        // Read afresh: pairing and connecting can take a minute, and other speakers come and go meanwhile.
+        var current = BluezMapper.Read(await bus.GetObjectsAsync(token), options.Value.Adapter);
+        foreach (var other in current.Devices.Where(d => d.Connected && d.Audio && !string.Equals(d.Address, device.Address, StringComparison.OrdinalIgnoreCase)))
         {
-            await bus.CallAsync(other.Path, DeviceInterface, "Disconnect", ConnectTimeout, token);
+            await IgnoringAsync(bus.CallAsync(other.Path, DeviceInterface, "Disconnect", ConnectTimeout, token), "org.bluez.Error.NotConnected");
         }
     }
 
-    /// <summary>Marks the device busy, runs <paramref name="work"/> in the background, and reports any failure on the device.</summary>
+    /// <summary>
+    /// Marks the device busy, runs <paramref name="work"/> in the background (one piece of work at a
+    /// time), and reports any failure on the device.
+    /// </summary>
     private Task<bool> StartAsync(string deviceId, Func<IBluezBus, BluezDevice, CancellationToken, Task> work)
     {
         if (Find(deviceId) is not { } device || _bus is not { } bus)
@@ -317,6 +411,8 @@ public sealed partial class BluezBluetooth(
             }
             finally
             {
+                // Before the device stops showing busy, so what the panel shows next is already saved.
+                SaveIfChanged();
                 lock (_gate)
                 {
                     _busy.Remove(device.Address);
@@ -329,25 +425,25 @@ public sealed partial class BluezBluetooth(
     }
 
     /// <summary>
-    /// While no speaker is connected, tries the last one (or, after a restart, each paired speaker)
-    /// quietly in the background: a speaker that is off or away just doesn't answer.
+    /// While no speaker is connected, tries the last one quietly in the background: a speaker that is
+    /// off or away just doesn't answer. Nothing is tried before a speaker has been connected (the panel
+    /// doesn't guess which one is wanted), nor one that was disconnected on purpose.
     /// </summary>
     private void StartReconnect(IBluezBus bus, BluezSnapshot snapshot)
     {
-        List<BluezDevice> candidates;
+        BluezDevice? last;
         lock (_gate)
         {
-            if (_busy.Count > 0 || snapshot.Discovering || snapshot.Devices.Any(d => d.Connected && d.Audio))
+            if (_busy.Count > 0 || snapshot.Discovering || snapshot.Devices.Any(d => d.Connected && d.Audio)
+                || _lastConnected is not { } address || _leftAlone.Contains(address))
             {
                 return;
             }
 
-            candidates = [.. snapshot.Devices
-                .Where(d => d.Audio && d.Paired && !_leftAlone.Contains(d.Address))
-                .Where(d => _lastConnected is null || string.Equals(d.Address, _lastConnected, StringComparison.OrdinalIgnoreCase))];
+            last = snapshot.Devices.FirstOrDefault(d => d.Audio && d.Paired && string.Equals(d.Address, address, StringComparison.OrdinalIgnoreCase));
         }
 
-        if (candidates.Count == 0 || !_work.Wait(0))
+        if (last is null || !_work.Wait(0))
         {
             return;
         }
@@ -356,19 +452,11 @@ public sealed partial class BluezBluetooth(
         {
             try
             {
-                foreach (var device in candidates)
-                {
-                    try
-                    {
-                        await bus.CallAsync(device.Path, DeviceInterface, "Connect", ConnectTimeout, _stopping);
-                        _lastConnected = device.Address;
-                        break;
-                    }
-                    catch (Exception ex) when (ex is DBusErrorReplyException or TimeoutException)
-                    {
-                        // Off or out of range; try again later.
-                    }
-                }
+                await bus.CallAsync(last.Path, DeviceInterface, "Connect", ConnectTimeout, _stopping);
+            }
+            catch (Exception ex) when (ex is DBusErrorReplyException or TimeoutException)
+            {
+                // Off or out of range; try again later.
             }
             catch (Exception ex) when (ex.IsRecoverable(_stopping))
             {
@@ -451,6 +539,73 @@ public sealed partial class BluezBluetooth(
         _triedPowerOn = false;
     }
 
+    /// <summary>What <see cref="BluetoothOptions.StateFile"/> holds; addresses only, no names.</summary>
+    private sealed record Remembered(string? LastConnected, IReadOnlyList<string>? LeftAlone);
+
+    private string RememberedJson()
+    {
+        lock (_gate)
+        {
+            return JsonSerializer.Serialize(new Remembered(_lastConnected, [.. _leftAlone.Order(StringComparer.Ordinal)]));
+        }
+    }
+
+    private void Load()
+    {
+        if (options.Value.StateFile is not { Length: > 0 } path)
+        {
+            return;
+        }
+
+        try
+        {
+            var saved = JsonSerializer.Deserialize<Remembered>(File.ReadAllText(path));
+            lock (_gate)
+            {
+                _lastConnected = saved?.LastConnected is { } last && BluetoothState.IsAddress(last) ? last.ToUpperInvariant() : null;
+                _leftAlone.UnionWith((saved?.LeftAlone ?? []).Where(BluetoothState.IsAddress).Select(a => a.ToUpperInvariant()));
+            }
+
+            _saved = RememberedJson();
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // Nothing remembered yet.
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            LogStateFileUnreadable(ex.GetType().Name);
+        }
+    }
+
+    private void SaveIfChanged()
+    {
+        if (options.Value.StateFile is not { Length: > 0 } path)
+        {
+            return;
+        }
+
+        lock (_saveGate)
+        {
+            var json = RememberedJson();
+            if (json == _saved)
+            {
+                return;
+            }
+
+            // Marked saved even if the write fails: it is tried again at the next change, not at every poll.
+            _saved = json;
+            try
+            {
+                AtomicFile.Write(path, json);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                LogStateFileFailed(ex.GetType().Name);
+            }
+        }
+    }
+
     public override void Dispose()
     {
         DropBus();
@@ -462,6 +617,18 @@ public sealed partial class BluezBluetooth(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Bluetooth (BlueZ) is unavailable")]
     private partial void LogUnavailable(Exception exception);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Bluetooth: BlueZ (bluetoothd) is not running on the Pi")]
+    private partial void LogBluezNotRunning();
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Bluetooth: BlueZ did not answer a read ({Reason})")]
+    private partial void LogReadFailed(string reason);
+
     [LoggerMessage(Level = LogLevel.Information, Message = "Bluetooth {Target}: BlueZ answered {Error}")]
     private partial void LogCommandFailed(string target, string error);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not read the Bluetooth state file ({Failure}); no speaker is reconnected until one is chosen")]
+    private partial void LogStateFileUnreadable(string failure);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not save the Bluetooth state file ({Failure})")]
+    private partial void LogStateFileFailed(string failure);
 }
