@@ -59,13 +59,9 @@ public sealed class SimulatedCommute(
     {
         var now = clock.LocalNow;
         var active = CommuteSchedule.IsActive(options.Value, now);
+        // Routes all day, as TomTom gives them; the window only decides whether Home shows them.
         store.Update(state =>
         {
-            if (!active)
-            {
-                return state.Commute.Active ? state with { Commute = new CommuteState(false, [], null, clock.UtcNow) } : state;
-            }
-
             // Traffic builds through the window, so the numbers move a little as the morning goes on.
             var swell = (int)Math.Round(3 * Math.Sin(now.TimeOfDay.TotalMinutes / 20));
             var downtown = 19 + 5 + swell;
@@ -73,12 +69,12 @@ public sealed class SimulatedCommute(
             return state with
             {
                 Commute = new CommuteState(
-                    true,
+                    active,
                     [
                         new CommuteRoute("downtown", "Downtown", downtown, 19, downtown - 19, downtown > 21 ? "Slower than usual" : "Usual traffic", []),
                         new CommuteRoute("boulders", "Boulders", 17, 17, 0, "Usual traffic", []),
                     ],
-                    leaveBy,
+                    active ? leaveBy : null,
                     clock.UtcNow),
             };
         });

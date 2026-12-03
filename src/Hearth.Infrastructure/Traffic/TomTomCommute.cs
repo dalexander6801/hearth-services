@@ -33,7 +33,14 @@ public sealed class TomTomOptions
 
     public IList<TomTomPlace> Destinations { get; } = [];
 
+    /// <summary>How often routes refresh inside the commute window.</summary>
     public TimeSpan RefreshEvery { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// How often routes refresh outside the commute window, so the Traffic screen is current at any
+    /// hour. With two destinations that is under 250 requests a day, a tenth of TomTom's free allowance.
+    /// </summary>
+    public TimeSpan IdleRefreshEvery { get; set; } = TimeSpan.FromMinutes(15);
 
     /// <summary>
     /// A key and coordinates for the origin and every destination. appsettings.json names the
@@ -181,8 +188,9 @@ internal static class TomTomMapper
 }
 
 /// <summary>
-/// Live drive times from TomTom's Routing API, refreshed only inside the commute window so the
-/// free daily allowance is never approached.
+/// Live drive times from TomTom's Routing API, all day: every few minutes inside the commute window
+/// (when the Home screen shows them), less often outside it (for the Traffic screen), so the free
+/// daily allowance is never approached.
 ///
 /// Checked with a real key on 2026-12-01: live, typical and free-flow times for both routes.
 /// </summary>
@@ -210,25 +218,18 @@ public sealed partial class TomTomCommute(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        integrations.Report(Integrations.Traffic, IntegrationStatus.Ok, "Idle outside commute hours");
-        var every = options.Value.RefreshEvery;
-        if (every < Tick)
-        {
-            LogRefreshTooOften(logger, every, Tick);
-            every = Tick;
-        }
+        integrations.Report(Integrations.Traffic, IntegrationStatus.Ok, Starting);
+        var busy = AtLeastATick(options.Value.RefreshEvery);
+        var idle = AtLeastATick(options.Value.IdleRefreshEvery);
 
         var lastFetch = DateTimeOffset.MinValue;
         using var timer = new PeriodicTimer(Tick, time);
         do
         {
-            if (!CommuteSchedule.IsActive(commute.Value, clock.LocalNow))
-            {
-                store.Update(state => state.Commute.Active ? state with { Commute = new CommuteState(false, [], null, clock.UtcNow) } : state);
-                continue;
-            }
-
-            if (!IsDue(clock.UtcNow, lastFetch, every))
+            var active = CommuteSchedule.IsActive(commute.Value, clock.LocalNow);
+            // The window opening or closing shows or hides the Home card at once; the routes stay.
+            store.Update(state => state.Commute.Active != active ? state with { Commute = state.Commute with { Active = active } } : state);
+            if (!IsDue(clock.UtcNow, lastFetch, active ? busy : idle))
             {
                 continue;
             }
@@ -253,7 +254,7 @@ public sealed partial class TomTomCommute(
                     }
                 }
 
-                store.Update(state => state with { Commute = new CommuteState(true, routes, null, clock.UtcNow) });
+                store.Update(state => state with { Commute = new CommuteState(active, routes, null, clock.UtcNow) });
                 if (routes.Count == options.Value.Destinations.Count)
                 {
                     integrations.Report(Integrations.Traffic, IntegrationStatus.Ok);
@@ -271,6 +272,20 @@ public sealed partial class TomTomCommute(
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken));
+    }
+
+    /// <summary>The health detail until the first refresh is over.</summary>
+    internal const string Starting = "Fetching drive times";
+
+    private TimeSpan AtLeastATick(TimeSpan every)
+    {
+        if (every >= Tick)
+        {
+            return every;
+        }
+
+        LogRefreshTooOften(logger, every, Tick);
+        return Tick;
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not refresh commute times ({Failure})")]

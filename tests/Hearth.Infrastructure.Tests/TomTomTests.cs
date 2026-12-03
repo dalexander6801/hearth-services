@@ -118,6 +118,27 @@ public class TomTomRefreshTests
 public class TomTomCommuteLoopTests
 {
     [Fact]
+    public async Task Outside_the_commute_window_routes_still_refresh_for_the_traffic_screen()
+    {
+        // A window that never opens: Start equal to End.
+        var closed = new CommuteOptions { Start = new TimeOnly(7, 0), End = new TimeOnly(7, 0), WeekdaysOnly = false };
+        var (store, service, handler) = Create(_ => Json(OneRoute), closed);
+        var ct = TestContext.Current.CancellationToken;
+
+        await service.StartAsync(ct);
+        await Until(() => Fetched(store), ct);
+
+        handler.Calls.ShouldBe(1);
+        store.Current.Commute.Active.ShouldBeFalse();
+        store.Current.Commute.Routes.Single().Minutes.ShouldBe(20);
+        await service.StopAsync(ct);
+    }
+
+    private const string OneRoute = """
+        { "routes": [ { "summary": { "travelTimeInSeconds": 1200, "historicTrafficTravelTimeInSeconds": 1200 } } ] }
+        """;
+
+    [Fact]
     public async Task A_response_without_routes_does_not_stop_the_service()
     {
         var (store, service, handler) = Create(_ => Json("""{ "routes": [] }"""));
@@ -149,8 +170,8 @@ public class TomTomCommuteLoopTests
     private static Integration? Traffic(StateStore store) =>
         store.Current.System.Integrations.SingleOrDefault(i => i.Id == Integrations.Traffic.Id);
 
-    // The loop starts by reporting itself idle; anything else means the first fetch is over.
-    private static bool Fetched(StateStore store) => Traffic(store) is { Detail: not "Idle outside commute hours" };
+    // The loop starts by reporting that it is fetching; anything else means the first fetch is over.
+    private static bool Fetched(StateStore store) => Traffic(store) is { Detail: not TomTomCommute.Starting };
 
     private static async Task Until(Func<bool> condition, CancellationToken ct)
     {
@@ -162,7 +183,7 @@ public class TomTomCommuteLoopTests
 
     private static HttpResponseMessage Json(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json) };
 
-    private static (StateStore Store, TomTomCommute Service, Handler Handler) Create(Func<HttpRequestMessage, HttpResponseMessage> respond)
+    private static (StateStore Store, TomTomCommute Service, Handler Handler) Create(Func<HttpRequestMessage, HttpResponseMessage> respond, CommuteOptions? commute = null)
     {
         var store = new StateStore();
         var options = new TomTomOptions { ApiKey = "test-key", Origin = new TomTomPlace { Latitude = 37.5, Longitude = -77.4 } };
@@ -175,7 +196,7 @@ public class TomTomCommuteLoopTests
             TimeProvider.System,
             new Clients(handler),
             Options.Create(options),
-            Options.Create(new CommuteOptions { AlwaysActive = true }),
+            Options.Create(commute ?? new CommuteOptions { AlwaysActive = true }),
             NullLogger<TomTomCommute>.Instance);
         return (store, service, handler);
     }
