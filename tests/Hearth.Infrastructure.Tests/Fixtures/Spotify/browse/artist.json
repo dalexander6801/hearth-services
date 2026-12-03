@@ -1,0 +1,11 @@
+{
+  "id": "x00000000000000000r001",
+  "images": [
+    { "url": "https://i.scdn.co/image/example-artist-640", "height": 640, "width": 640 },
+    { "url": "https://i.scdn.co/image/example-artist-320", "height": 320, "width": 320 },
+    { "url": "https://i.scdn.co/image/example-artist-160", "height": 160, "width": 160 }
+  ],
+  "name": "Example Artist",
+  "type": "artist",
+  "uri": "spotify:artist:x00000000000000000r001"
+}

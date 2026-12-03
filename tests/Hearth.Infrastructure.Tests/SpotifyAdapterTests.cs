@@ -99,7 +99,7 @@ public sealed class SpotifyAdapterTests : IDisposable
         var spotify = new FakeSpotify { Failure = new NotSupportedException("something odd") };
         var store = new StateStore();
         using var tokens = Tokens(spotify);
-        using var media = new SpotifyMedia(store, new IntegrationRegistry(store), tokens, spotify, TimeProvider.System, new ListLogger<SpotifyMedia>());
+        using var media = new SpotifyMedia(store, new IntegrationRegistry(store), tokens, Options.Create(new SpotifyOptions()), spotify, TimeProvider.System, new ListLogger<SpotifyMedia>());
 
         await media.StartAsync(TestContext.Current.CancellationToken);
         await Until(() => Status(store) == IntegrationStatus.Degraded);
@@ -115,7 +115,7 @@ public sealed class SpotifyAdapterTests : IDisposable
         var store = new StateStore();
         var logger = new ListLogger<SpotifyMedia>();
         using var tokens = Tokens(spotify);
-        using var media = new SpotifyMedia(store, new IntegrationRegistry(store), tokens, spotify, TimeProvider.System, logger);
+        using var media = new SpotifyMedia(store, new IntegrationRegistry(store), tokens, Options.Create(new SpotifyOptions()), spotify, TimeProvider.System, logger);
 
         await media.StartAsync(TestContext.Current.CancellationToken);
         await Until(() => Status(store) == IntegrationStatus.Degraded);
@@ -125,6 +125,141 @@ public sealed class SpotifyAdapterTests : IDisposable
         failure.Message.ShouldContain("502");
         failure.Message.ShouldNotContain(AccessToken);
         failure.Message.ShouldNotContain(Configured);
+    }
+
+    private static SpotifyMedia Media(FakeSpotify spotify, StateStore store, SpotifyTokens tokens) =>
+        new(store, new IntegrationRegistry(store), tokens, Options.Create(new SpotifyOptions()), spotify, TimeProvider.System, new ListLogger<SpotifyMedia>());
+
+    private static string Fixture(string name) =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Spotify", "browse", name));
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task Browsing_with_a_sign_in_that_lacks_the_scopes_says_to_sign_in_again()
+    {
+        var spotify = new FakeSpotify
+        {
+            Api = (_, path) => path.StartsWith("me/playlists", StringComparison.Ordinal)
+                ? FakeSpotify.Json("""{"error":{"status":403,"message":"Insufficient client scope"}}""", HttpStatusCode.Forbidden)
+                : null,
+        };
+        var store = new StateStore();
+        using var tokens = Tokens(spotify);
+        using var media = Media(spotify, store, tokens);
+
+        var refused = await Should.ThrowAsync<MediaBrowseException>(() => media.GetLibraryAsync(Ct));
+
+        refused.Message.ShouldBe(SpotifyMedia.BrowseSignInNotice);
+        var health = store.Current.System.Integrations.Single(i => i.Id == Integrations.Spotify.Id);
+        health.Status.ShouldBe(IntegrationStatus.Degraded);
+        health.Detail.ShouldBe(SpotifyMedia.BrowseSignInNotice);
+    }
+
+    [Theory]
+    [InlineData("user-read-playback-state user-modify-playback-state", IntegrationStatus.Degraded)]
+    [InlineData("user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read user-read-recently-played", IntegrationStatus.Ok)]
+    public async Task The_health_screen_says_when_the_sign_in_predates_browsing(string scopes, IntegrationStatus expected)
+    {
+        var spotify = new FakeSpotify { Scope = scopes };
+        var store = new StateStore();
+        using var tokens = Tokens(spotify);
+        using var media = Media(spotify, store, tokens);
+
+        await media.StartAsync(Ct);
+        await Until(() => Status(store) is IntegrationStatus.Ok or IntegrationStatus.Degraded);
+        await media.StopAsync(Ct);
+
+        Status(store).ShouldBe(expected);
+        if (expected == IntegrationStatus.Degraded)
+        {
+            store.Current.System.Integrations.Single(i => i.Id == Integrations.Spotify.Id).Detail.ShouldBe(SpotifyMedia.BrowseSignInNotice);
+        }
+    }
+
+    [Fact]
+    public async Task Music_chosen_with_nothing_active_starts_on_the_panels_own_speaker()
+    {
+        const string Devices = """
+            { "devices": [
+              { "id": "phone-1", "is_active": false, "is_restricted": false, "name": "Phone", "type": "Smartphone" },
+              { "id": "panel-1", "is_active": false, "is_restricted": false, "name": "Hearth panel", "type": "Speaker" }
+            ] }
+            """;
+        var played = 0;
+        var spotify = new FakeSpotify
+        {
+            Api = (method, path) => path switch
+            {
+                // The first try finds no active device; the second names one.
+                "me/player/play" when Interlocked.Increment(ref played) == 1 => new HttpResponseMessage(HttpStatusCode.NotFound),
+                "me/player/devices" => FakeSpotify.Json(Devices),
+                _ => null,
+            },
+        };
+        var store = new StateStore();
+        using var tokens = Tokens(spotify);
+        using var media = Media(spotify, store, tokens);
+
+        (await media.StartAsync("spotify:album:a1", "spotify:track:t2", Ct)).ShouldBeTrue();
+
+        const string Body = """{"context_uri":"spotify:album:a1","offset":{"uri":"spotify:track:t2"}}""";
+        spotify.Requests.ShouldBe([$"PUT me/player/play {Body}", "GET me/player/devices", $"PUT me/player/play?device_id=panel-1 {Body}"]);
+    }
+
+    [Fact]
+    public async Task Liked_songs_play_as_their_tracks_from_the_chosen_one()
+    {
+        var spotify = new FakeSpotify { Api = (_, path) => path == "me/tracks?limit=50" ? FakeSpotify.Json(Fixture("me-tracks.json")) : null };
+        var store = new StateStore();
+        using var tokens = Tokens(spotify);
+        using var media = Media(spotify, store, tokens);
+
+        (await media.StartAsync(MediaItem.LikedSongsUri, "spotify:track:x00000000000000000t002", Ct)).ShouldBeTrue();
+
+        spotify.Requests.ShouldBe([
+            "GET me/tracks?limit=50",
+            """PUT me/player/play {"uris":["spotify:track:x00000000000000000t001","spotify:track:x00000000000000000t002"],"offset":{"uri":"spotify:track:x00000000000000000t002"}}""",
+        ]);
+    }
+
+    [Fact]
+    public async Task The_library_is_read_once_then_kept_for_a_while()
+    {
+        var spotify = new FakeSpotify { Api = (_, _) => FakeSpotify.Json("""{ "items": [] }""") };
+        var store = new StateStore();
+        using var tokens = Tokens(spotify);
+        using var media = Media(spotify, store, tokens);
+
+        var first = await media.GetLibraryAsync(Ct);
+        var second = await media.GetLibraryAsync(Ct);
+
+        second.ShouldBeSameAs(first);
+        spotify.Requests.ShouldBe(["GET me/playlists?limit=50", "GET me/albums?limit=50", "GET me/player/recently-played?limit=50"]);
+    }
+
+    [Fact]
+    public async Task Shuffle_repeat_seek_and_queue_go_to_their_endpoints()
+    {
+        var spotify = new FakeSpotify();
+        var store = new StateStore();
+        store.Update(state => state with { Media = state.Media with { Track = new Track("Song", "Artist", "Album", null, 200_000) } });
+        using var tokens = Tokens(spotify);
+        using var media = Media(spotify, store, tokens);
+
+        await media.SetShuffleAsync(true, Ct);
+        await media.SetRepeatAsync(RepeatMode.One, Ct);
+        await media.SeekAsync(900_000, Ct);
+        (await media.QueueAsync("spotify:track:t1", Ct)).ShouldBeTrue();
+        (await media.QueueAsync("spotify:album:a1", Ct)).ShouldBeFalse();
+
+        spotify.Requests.ShouldBe([
+            "PUT me/player/shuffle?state=true",
+            "PUT me/player/repeat?state=track",
+            // Past the end of the track: to its end.
+            "PUT me/player/seek?position_ms=200000",
+            "POST me/player/queue?uri=spotify%3Atrack%3At1",
+        ]);
     }
 
     private static IntegrationStatus? Status(StateStore store) =>
@@ -151,6 +286,26 @@ public sealed class SpotifyAdapterTests : IDisposable
         public Exception? Failure { get; set; }
 
         public HttpStatusCode ApiStatus { get; set; } = HttpStatusCode.NoContent;
+
+        /// <summary>The scopes the token endpoint lists, when set.</summary>
+        public string? Scope { get; set; }
+
+        /// <summary>Answers Web API requests by method and path (without /v1/); null falls back to <see cref="ApiStatus"/>.</summary>
+        public Func<HttpMethod, string, HttpResponseMessage?>? Api { get; set; }
+
+        private readonly List<string> _requests = [];
+
+        /// <summary>Every Web API request: method, path and query without /v1/, and the body if any.</summary>
+        public IReadOnlyList<string> Requests
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return [.. _requests];
+                }
+            }
+        }
 
         public IReadOnlyList<string> RefreshTokensSent
         {
@@ -182,14 +337,22 @@ public sealed class SpotifyAdapterTests : IDisposable
                 }
 
                 var rotated = RotateTo is { } next ? $", \"refresh_token\": \"{next}\"" : "";
-                return Json($"{{ \"access_token\": \"{AccessToken}\", \"expires_in\": 3600{rotated} }}");
+                var scope = Scope is { } granted ? $", \"scope\": \"{granted}\"" : "";
+                return Json($"{{ \"access_token\": \"{AccessToken}\", \"expires_in\": 3600{rotated}{scope} }}");
             }
 
-            return new HttpResponseMessage(ApiStatus);
+            var body = request.Content is null ? "" : await request.Content.ReadAsStringAsync(cancellationToken);
+            var line = $"{request.Method} {request.RequestUri.PathAndQuery.Replace("/v1/", "", StringComparison.Ordinal)}{(body.Length > 0 ? " " + body : "")}";
+            lock (_gate)
+            {
+                _requests.Add(line);
+            }
+
+            return Api?.Invoke(request.Method, request.RequestUri.PathAndQuery.Replace("/v1/", "", StringComparison.Ordinal)) ?? new HttpResponseMessage(ApiStatus);
         }
 
-        private static HttpResponseMessage Json(string json) =>
-            new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+        public static HttpResponseMessage Json(string json, HttpStatusCode status = HttpStatusCode.OK) =>
+            new(status) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
     }
 
     private sealed class ListLogger<T> : ILogger<T>

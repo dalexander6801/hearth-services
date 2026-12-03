@@ -1,0 +1,42 @@
+{
+  "href": "https://api.spotify.com/v1/me/playlists?offset=0&limit=50",
+  "limit": 50,
+  "next": null,
+  "offset": 0,
+  "previous": null,
+  "total": 3,
+  "items": [
+    {
+      "collaborative": false,
+      "description": "",
+      "external_urls": { "spotify": "https://open.spotify.com/playlist/x00000000000000000p001" },
+      "href": "https://api.spotify.com/v1/playlists/x00000000000000000p001",
+      "id": "x00000000000000000p001",
+      "images": [
+        { "url": "https://image-cdn.example/mosaic-640", "height": 640, "width": 640 },
+        { "url": "https://image-cdn.example/mosaic-300", "height": 300, "width": 300 },
+        { "url": "https://image-cdn.example/mosaic-60", "height": 60, "width": 60 }
+      ],
+      "name": "Example Mix",
+      "owner": { "display_name": "Example User", "id": "exampleuser", "type": "user", "uri": "spotify:user:exampleuser" },
+      "public": false,
+      "snapshot_id": "AAAAAA",
+      "items": { "href": "https://api.spotify.com/v1/playlists/x00000000000000000p001/items", "total": 42 },
+      "type": "playlist",
+      "uri": "spotify:playlist:x00000000000000000p001"
+    },
+    {
+      "collaborative": false,
+      "description": "An app made before February 2026 may still see the count under tracks.",
+      "href": "https://api.spotify.com/v1/playlists/x00000000000000000p002",
+      "id": "x00000000000000000p002",
+      "images": [{ "url": "https://image-cdn.example/single-cover", "height": null, "width": null }],
+      "name": "Old Shape",
+      "owner": { "display_name": "Example User", "id": "exampleuser", "type": "user", "uri": "spotify:user:exampleuser" },
+      "tracks": { "href": "https://api.spotify.com/v1/playlists/x00000000000000000p002/tracks", "total": 1 },
+      "type": "playlist",
+      "uri": "spotify:playlist:x00000000000000000p002"
+    },
+    null
+  ]
+}

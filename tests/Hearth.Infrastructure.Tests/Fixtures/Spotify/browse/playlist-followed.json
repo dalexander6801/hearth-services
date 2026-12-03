@@ -1,0 +1,12 @@
+{
+  "collaborative": false,
+  "description": "Someone else's playlist: since February 2026 a Development-mode app gets no items for it.",
+  "id": "x00000000000000000p003",
+  "images": [{ "url": "https://image-cdn.example/cover", "height": null, "width": null }],
+  "name": "Followed Playlist",
+  "owner": { "display_name": "Another User", "id": "anotheruser", "type": "user", "uri": "spotify:user:anotheruser" },
+  "public": true,
+  "snapshot_id": "BBBBBB",
+  "type": "playlist",
+  "uri": "spotify:playlist:x00000000000000000p003"
+}

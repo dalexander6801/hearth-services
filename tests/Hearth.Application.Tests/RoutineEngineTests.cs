@@ -165,6 +165,16 @@ public class RoutineEngineTests
 
         public Task<bool> TransferAsync(string deviceId, CancellationToken cancellationToken) => Task.FromResult(true);
 
+        public Task<bool> StartAsync(string? contextUri, string? trackUri, CancellationToken cancellationToken) => Task.FromResult(true);
+
+        public Task SetShuffleAsync(bool on, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task SetRepeatAsync(RepeatMode repeat, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task SeekAsync(int positionMs, CancellationToken cancellationToken) => Task.CompletedTask;
+
+        public Task<bool> QueueAsync(string trackUri, CancellationToken cancellationToken) => Task.FromResult(true);
+
         public Task SetTargetAsync(double targetF, CancellationToken cancellationToken)
         {
             Calls.Add($"climate {targetF}");

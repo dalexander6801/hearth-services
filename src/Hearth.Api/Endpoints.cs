@@ -11,6 +11,15 @@ public sealed record VolumeRequest(int Volume);
 
 public sealed record DeviceRequest(string DeviceId);
 
+/// <summary>What to play: an album, playlist, artist or Liked Songs, from the top or from a track in it; or a track alone.</summary>
+public sealed record StartRequest(string? ContextUri = null, string? TrackUri = null);
+
+public sealed record RepeatRequest(RepeatMode Repeat);
+
+public sealed record SeekRequest(int PositionMs);
+
+public sealed record QueueRequest(string Uri);
+
 public sealed record TargetRequest(double TargetF);
 
 /// <param name="Label">Optional; a timer without one is called "Timer".</param>
@@ -49,6 +58,104 @@ public static class Endpoints
 
         api.MapPost("/media/device", async (DeviceRequest request, IMediaProvider media, CancellationToken ct) =>
             Found(await media.TransferAsync(request.DeviceId, ct)));
+
+        // Named routes win over /media/{action} below, so "start" and the rest never reach it.
+        api.MapPost("/media/start", async (StartRequest request, IMediaProvider media, CancellationToken ct) =>
+        {
+            var contextKind = MediaItem.KindOf(request.ContextUri);
+            if ((request.ContextUri is null && request.TrackUri is null)
+                || (request.ContextUri is not null && contextKind is null or MediaItemKind.Track)
+                || (request.TrackUri is not null && MediaItem.KindOf(request.TrackUri) != MediaItemKind.Track))
+            {
+                return Results.Problem("Give an album, playlist or artist URI, a track URI, or both.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            try
+            {
+                return Found(await media.StartAsync(request.ContextUri, request.TrackUri, ct));
+            }
+            catch (MediaBrowseException ex)
+            {
+                // Liked Songs is read from the library first, which can need a new sign-in.
+                return Unavailable(ex);
+            }
+        });
+
+        api.MapPost("/media/shuffle", async (OnRequest request, IMediaProvider media, CancellationToken ct) =>
+        {
+            await media.SetShuffleAsync(request.On, ct);
+            return Results.NoContent();
+        });
+
+        api.MapPost("/media/repeat", async (RepeatRequest request, IMediaProvider media, CancellationToken ct) =>
+        {
+            if (!Enum.IsDefined(request.Repeat))
+            {
+                return Results.Problem("Repeat is off, all or one.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            await media.SetRepeatAsync(request.Repeat, ct);
+            return Results.NoContent();
+        });
+
+        api.MapPost("/media/seek", async (SeekRequest request, IMediaProvider media, CancellationToken ct) =>
+        {
+            await media.SeekAsync(request.PositionMs, ct);
+            return Results.NoContent();
+        });
+
+        api.MapPost("/media/queue", async (QueueRequest request, IMediaProvider media, CancellationToken ct) =>
+            MediaItem.KindOf(request.Uri) == MediaItemKind.Track
+                ? Found(await media.QueueAsync(request.Uri, ct))
+                : Results.Problem("Only a track can be queued.", statusCode: StatusCodes.Status400BadRequest));
+
+        // The music browser. Answers, not state: they never come as a push. 503 with the reason in
+        // "detail" when Spotify can't answer (a sign-in without the browsing scopes, a rate limit).
+        api.MapGet("/media/library", async (IMediaLibrary library, CancellationToken ct) =>
+        {
+            try
+            {
+                return Results.Ok(await library.GetLibraryAsync(ct));
+            }
+            catch (MediaBrowseException ex)
+            {
+                return Unavailable(ex);
+            }
+        });
+
+        api.MapGet("/media/collections/{uri}", async (string uri, IMediaLibrary library, CancellationToken ct) =>
+        {
+            if (MediaItem.KindOf(uri) is null or MediaItemKind.Track)
+            {
+                return Results.NotFound();
+            }
+
+            try
+            {
+                return await library.GetCollectionAsync(uri, ct) is { } collection ? Results.Ok(collection) : Results.NotFound();
+            }
+            catch (MediaBrowseException ex)
+            {
+                return Unavailable(ex);
+            }
+        });
+
+        api.MapGet("/media/search", async (string? q, IMediaLibrary library, CancellationToken ct) =>
+        {
+            if (q?.Length > MediaSearchResults.MaxQueryLength)
+            {
+                return Results.Problem($"Search for at most {MediaSearchResults.MaxQueryLength} characters.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            try
+            {
+                return Results.Ok(await library.SearchAsync(q ?? "", ct));
+            }
+            catch (MediaBrowseException ex)
+            {
+                return Unavailable(ex);
+            }
+        });
 
         // Taken as text because route binding matches enum names case-sensitively, and the wire form is lower case.
         api.MapPost("/media/{action:alpha}", async (string action, IMediaProvider media, CancellationToken ct) =>
@@ -119,4 +226,7 @@ public static class Endpoints
     }
 
     private static IResult Found(bool found) => found ? Results.NoContent() : Results.NotFound();
+
+    private static IResult Unavailable(MediaBrowseException ex) =>
+        Results.Problem(ex.Message, statusCode: StatusCodes.Status503ServiceUnavailable);
 }

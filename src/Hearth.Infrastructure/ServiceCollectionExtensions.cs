@@ -54,10 +54,12 @@ public static class ServiceCollectionExtensions
             services.AddHttpClient(SpotifyMedia.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
             services.AddSingleton<SpotifyTokens>();
             services.AddProvider<IMediaProvider, SpotifyMedia>();
+            services.AddSingleton<IMediaLibrary>(provider => provider.GetRequiredService<SpotifyMedia>());
         }
         else
         {
             services.AddProvider<IMediaProvider, SimulatedMedia>();
+            services.AddSingleton<IMediaLibrary>(provider => provider.GetRequiredService<SimulatedMedia>());
         }
         var bluetooth = configuration.GetSection(BluetoothOptions.Section).Get<BluetoothOptions>() ?? new BluetoothOptions();
         if (bluetooth.Enabled)

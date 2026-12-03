@@ -98,6 +98,8 @@ public class RegistrationTests
         using var provider = Build([]);
 
         provider.GetRequiredService<IMediaProvider>().ShouldBeOfType<SimulatedMedia>();
+        // One instance plays and browses, so what the browser lists is what the player can start.
+        provider.GetRequiredService<IMediaLibrary>().ShouldBeSameAs(provider.GetRequiredService<IMediaProvider>());
     }
 
     [Fact]
@@ -106,6 +108,7 @@ public class RegistrationTests
         using var provider = Build(new() { ["Spotify:ClientId"] = "client", ["Spotify:RefreshToken"] = "refresh" });
 
         provider.GetRequiredService<IMediaProvider>().ShouldBeOfType<SpotifyMedia>();
+        provider.GetRequiredService<IMediaLibrary>().ShouldBeSameAs(provider.GetRequiredService<IMediaProvider>());
     }
 
     [Theory]

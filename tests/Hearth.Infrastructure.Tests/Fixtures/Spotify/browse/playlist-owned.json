@@ -1,0 +1,62 @@
+{
+  "collaborative": false,
+  "description": "",
+  "id": "x00000000000000000p001",
+  "images": [{ "url": "https://image-cdn.example/mosaic-640", "height": 640, "width": 640 }],
+  "name": "Example Mix",
+  "owner": { "display_name": "Example User", "id": "exampleuser", "type": "user", "uri": "spotify:user:exampleuser" },
+  "public": false,
+  "snapshot_id": "AAAAAA",
+  "type": "playlist",
+  "uri": "spotify:playlist:x00000000000000000p001",
+  "items": {
+    "href": "https://api.spotify.com/v1/playlists/x00000000000000000p001/items?offset=0&limit=100",
+    "limit": 100,
+    "next": null,
+    "offset": 0,
+    "previous": null,
+    "total": 4,
+    "items": [
+      {
+        "added_at": "2026-10-01T10:00:00Z",
+        "is_local": false,
+        "item": {
+          "album": {
+            "images": [{ "url": "https://i.scdn.co/image/example-album-300", "height": 300, "width": 300 }],
+            "name": "Example Album",
+            "uri": "spotify:album:x00000000000000000a001"
+          },
+          "artists": [{ "name": "Example Artist" }],
+          "duration_ms": 201000,
+          "name": "First Song",
+          "type": "track",
+          "uri": "spotify:track:x00000000000000000t001"
+        }
+      },
+      {
+        "added_at": "2026-10-01T10:00:00Z",
+        "is_local": false,
+        "item": {
+          "description": "An episode in a playlist can't start by URI within it, so it is left out.",
+          "duration_ms": 1800000,
+          "name": "An Episode",
+          "type": "episode",
+          "uri": "spotify:episode:x00000000000000000e001"
+        }
+      },
+      { "added_at": "2026-10-01T10:00:00Z", "is_local": false, "item": null },
+      {
+        "added_at": "2026-10-02T10:00:00Z",
+        "is_local": false,
+        "item": {
+          "album": { "images": [], "name": "Example Album", "uri": "spotify:album:x00000000000000000a001" },
+          "artists": [{ "name": "Example Artist" }],
+          "duration_ms": 187000,
+          "name": "Second Song",
+          "type": "track",
+          "uri": "spotify:track:x00000000000000000t002"
+        }
+      }
+    ]
+  }
+}

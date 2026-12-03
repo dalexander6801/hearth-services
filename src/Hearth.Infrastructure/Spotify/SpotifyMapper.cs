@@ -47,6 +47,7 @@ internal static class SpotifyMapper
                 ProgressAt = sampledAt,
                 Devices = [.. devices.Select(d => d with { Active = false })],
                 Disallowed = [],
+                ContextUri = null,
             };
         }
 
@@ -72,7 +73,23 @@ internal static class SpotifyMapper
                 _ => previous.Repeat,
             },
             [.. devices.Select(x => x with { Active = x.Id == activeId })],
-            DisallowedActions(root));
+            DisallowedActions(root),
+            root.TryGetProperty("context", out var context) && context.ValueKind == JsonValueKind.Object ? ToContextUri(Text(context, "uri")) : null);
+    }
+
+    /// <summary>
+    /// The player's context as the browser names it: an album, playlist or artist URI as is, Liked
+    /// Songs (<c>spotify:user:{id}:collection</c>) as <see cref="MediaItem.LikedSongsUri"/>, anything
+    /// else (a show, a radio station) as null.
+    /// </summary>
+    public static string? ToContextUri(string? uri)
+    {
+        if (MediaItem.KindOf(uri) is MediaItemKind.Album or MediaItemKind.Playlist or MediaItemKind.Artist)
+        {
+            return uri;
+        }
+
+        return uri?.Split(':') is ["spotify", "user", _, "collection"] ? MediaItem.LikedSongsUri : null;
     }
 
     /// <summary>A track, or a podcast episode shown with its show in place of the artist.</summary>
@@ -84,14 +101,14 @@ internal static class SpotifyMapper
         {
             var show = item.TryGetProperty("show", out var s) && s.ValueKind == JsonValueKind.Object ? s : (JsonElement?)null;
             var showName = show is { } named ? Text(named, "name") ?? "" : "";
-            return new Track(title, showName, "Podcast", Art(item) ?? (show is { } withArt ? Art(withArt) : null), duration);
+            return new Track(title, showName, "Podcast", Art(item) ?? (show is { } withArt ? Art(withArt) : null), duration, Text(item, "uri"));
         }
 
         var artists = item.TryGetProperty("artists", out var a) && a.ValueKind == JsonValueKind.Array
             ? string.Join(", ", a.EnumerateArray().Select(x => Text(x, "name")).OfType<string>())
             : "";
         var album = item.TryGetProperty("album", out var al) && al.ValueKind == JsonValueKind.Object ? al : (JsonElement?)null;
-        return new Track(title, artists, album is { } named2 ? Text(named2, "name") ?? "" : "", album is { } withArt2 ? Art(withArt2) : null, duration);
+        return new Track(title, artists, album is { } named2 ? Text(named2, "name") ?? "" : "", album is { } withArt2 ? Art(withArt2) : null, duration, Text(item, "uri"));
     }
 
     /// <summary>
@@ -144,9 +161,9 @@ internal static class SpotifyMapper
         _ => MediaDeviceKind.Other,
     };
 
-    private static bool Bool(JsonElement element, string name) =>
+    internal static bool Bool(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 
-    private static string? Text(JsonElement element, string name) =>
+    internal static string? Text(JsonElement element, string name) =>
         element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }
