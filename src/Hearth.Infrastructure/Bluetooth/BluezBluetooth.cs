@@ -316,6 +316,42 @@ public sealed partial class BluezBluetooth(
             }
         });
 
+    /// <summary>
+    /// Pairs and keeps the pairing. While the adapter isn't pairable (BlueZ's switch for bonding,
+    /// which nothing turns on without a desktop) the kernel pairs without storing a key, and the
+    /// speaker is forgotten the moment it disconnects. So the adapter is pairable for exactly this
+    /// pairing, and not otherwise: nobody else can pair with the panel.
+    /// </summary>
+    private async Task PairAsync(IBluezBus bus, BluezDevice device, CancellationToken token)
+    {
+        var adapter = _snapshot.AdapterPath;
+        if (adapter is not null)
+        {
+            await bus.SetFlagAsync(adapter, AdapterInterface, "Pairable", true, token);
+        }
+
+        try
+        {
+            await IgnoringAsync(bus.CallAsync(device.Path, DeviceInterface, "Pair", PairTimeout, token), "org.bluez.Error.AlreadyExists");
+        }
+        finally
+        {
+            if (adapter is not null)
+            {
+                try
+                {
+                    // Not the caller's token: a cancelled pairing must still close the window.
+                    await bus.SetFlagAsync(adapter, AdapterInterface, "Pairable", false, CancellationToken.None);
+                }
+                catch (DBusErrorReplyException ex)
+                {
+                    // Logged, not thrown: the pairing's own outcome is what the panel shows.
+                    LogCommandFailed("Pairable", ex.ErrorName);
+                }
+            }
+        }
+    }
+
     private async Task ConnectDeviceAsync(IBluezBus bus, BluezDevice device, CancellationToken token)
     {
         lock (_gate)
@@ -336,7 +372,7 @@ public sealed partial class BluezBluetooth(
                 await StopDiscoveryAsync(bus, adapter, token);
             }
 
-            await IgnoringAsync(bus.CallAsync(device.Path, DeviceInterface, "Pair", PairTimeout, token), "org.bluez.Error.AlreadyExists");
+            await PairAsync(bus, device, token);
         }
 
         if (!device.Trusted)

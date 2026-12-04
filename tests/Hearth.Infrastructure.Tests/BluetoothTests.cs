@@ -224,13 +224,35 @@ public sealed class BluezBluetoothTests : IAsyncLifetime
         _bus.Calls.ShouldBe(
         [
             "StopDiscovery /org/bluez/hci0",
+            // Pairable only for the pairing itself: without it BlueZ keeps no key, and the speaker
+            // is forgotten when it disconnects.
+            "Pairable=True /org/bluez/hci0",
             $"Pair {FakeBluez.PathOf(Speaker)}",
+            "Pairable=False /org/bluez/hci0",
             $"Trusted=True {FakeBluez.PathOf(Speaker)}",
             $"Connect {FakeBluez.PathOf(Speaker)}",
             $"Disconnect {FakeBluez.PathOf(Other)}",
         ]);
         Device(Speaker).ShouldBe(new BluetoothDevice(Speaker, "New speaker", true, true, false, null));
         Device(Other)!.Connected.ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_failed_pairing_still_leaves_the_panel_unpairable()
+    {
+        _bus.Add(Speaker, "New speaker", nearby: true);
+        _bus.Fail("Pair", new DBusErrorReplyException("org.bluez.Error.AuthenticationFailed", "Authentication Failed"));
+        await StartAsync();
+
+        await _bluetooth.ConnectAsync(Speaker, Ct);
+        await EventuallyAsync(() => Device(Speaker)?.Problem is not null);
+
+        _bus.Calls.ShouldBe(
+        [
+            "Pairable=True /org/bluez/hci0",
+            $"Pair {FakeBluez.PathOf(Speaker)}",
+            "Pairable=False /org/bluez/hci0",
+        ]);
     }
 
     [Fact]
