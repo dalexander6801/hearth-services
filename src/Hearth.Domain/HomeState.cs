@@ -142,7 +142,7 @@ public sealed record MediaState(
 {
     public const int MaxVolume = 100;
 
-    /// <summary>The name the panel's own Spotify Connect speaker (go-librespot on the Pi) shows under, unless configured otherwise.</summary>
+    /// <summary>The name the panel's own Spotify Connect speaker (the kiosk browser's player) shows under, unless configured otherwise.</summary>
     public const string PanelDeviceName = "Hearth panel";
 
     public static int NormalizeVolume(int volume) => Math.Clamp(volume, 0, MaxVolume);
@@ -243,6 +243,13 @@ public sealed record MediaSearchResults(IReadOnlyList<MediaItem> Tracks, IReadOn
 
     public static MediaSearchResults Empty { get; } = new([], [], [], []);
 }
+
+/// <summary>
+/// A Spotify access token for the panel's own player: the kiosk browser plays through Spotify's Web
+/// Playback SDK, which takes the token in the page. An answer to a request, never part of the state.
+/// </summary>
+/// <param name="ExpiresAt">When to ask again; a little before Spotify's own expiry.</param>
+public sealed record PlayerToken(string AccessToken, DateTimeOffset ExpiresAt);
 
 // Bluetooth: the speakers the panel itself plays through. The Pi is a Spotify Connect device of its
 // own, so choosing it in MediaState.Devices sends the music to whichever speaker is connected here.

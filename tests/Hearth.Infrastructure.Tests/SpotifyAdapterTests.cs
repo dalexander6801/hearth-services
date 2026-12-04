@@ -156,10 +156,15 @@ public sealed class SpotifyAdapterTests : IDisposable
         health.Detail.ShouldBe(SpotifyMedia.BrowseSignInNotice);
     }
 
+    private const string PlayerScopes = "user-read-playback-state user-modify-playback-state";
+    private const string BrowseScopes = "playlist-read-private playlist-read-collaborative user-library-read user-read-recently-played";
+    private const string PanelScopes = "streaming user-read-email user-read-private";
+
     [Theory]
-    [InlineData("user-read-playback-state user-modify-playback-state", IntegrationStatus.Degraded)]
-    [InlineData("user-read-playback-state user-modify-playback-state playlist-read-private playlist-read-collaborative user-library-read user-read-recently-played", IntegrationStatus.Ok)]
-    public async Task The_health_screen_says_when_the_sign_in_predates_browsing(string scopes, IntegrationStatus expected)
+    [InlineData(PlayerScopes + " " + PanelScopes, SpotifyMedia.BrowseSignInNotice)]
+    [InlineData(PlayerScopes + " " + BrowseScopes, SpotifyMedia.PlayerSignInNotice)]
+    [InlineData(PlayerScopes + " " + BrowseScopes + " " + PanelScopes, null)]
+    public async Task The_health_screen_says_when_the_sign_in_lacks_permissions(string scopes, string? notice)
     {
         var spotify = new FakeSpotify { Scope = scopes };
         var store = new StateStore();
@@ -170,11 +175,42 @@ public sealed class SpotifyAdapterTests : IDisposable
         await Until(() => Status(store) is IntegrationStatus.Ok or IntegrationStatus.Degraded);
         await media.StopAsync(Ct);
 
-        Status(store).ShouldBe(expected);
-        if (expected == IntegrationStatus.Degraded)
-        {
-            store.Current.System.Integrations.Single(i => i.Id == Integrations.Spotify.Id).Detail.ShouldBe(SpotifyMedia.BrowseSignInNotice);
-        }
+        Status(store).ShouldBe(notice is null ? IntegrationStatus.Ok : IntegrationStatus.Degraded);
+        store.Current.System.Integrations.Single(i => i.Id == Integrations.Spotify.Id).Detail.ShouldBe(notice);
+    }
+
+    [Fact]
+    public async Task The_panels_player_gets_the_sign_ins_token_while_it_has_the_playback_permissions()
+    {
+        var spotify = new FakeSpotify { Scope = PlayerScopes + " " + BrowseScopes + " " + PanelScopes };
+        using var tokens = Tokens(spotify);
+        using var media = Media(spotify, new StateStore(), tokens);
+
+        var token = (await media.GetTokenAsync(Ct)).ShouldNotBeNull();
+
+        token.AccessToken.ShouldBe(AccessToken);
+        // Spotify said an hour; the panel asks again a minute early.
+        (token.ExpiresAt - DateTimeOffset.UtcNow).ShouldBeInRange(TimeSpan.FromMinutes(58), TimeSpan.FromMinutes(59));
+    }
+
+    [Fact]
+    public async Task A_sign_in_without_the_playback_permissions_gives_the_panels_player_no_token()
+    {
+        var spotify = new FakeSpotify { Scope = PlayerScopes + " " + BrowseScopes };
+        using var tokens = Tokens(spotify);
+        using var media = Media(spotify, new StateStore(), tokens);
+
+        (await media.GetTokenAsync(Ct)).ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task When_Spotify_cannot_be_reached_the_panels_player_is_told_so()
+    {
+        var spotify = new FakeSpotify { Failure = new HttpRequestException("no route") };
+        using var tokens = Tokens(spotify);
+        using var media = Media(spotify, new StateStore(), tokens);
+
+        await Should.ThrowAsync<MediaBrowseException>(() => media.GetTokenAsync(Ct));
     }
 
     [Fact]

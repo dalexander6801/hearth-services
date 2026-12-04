@@ -31,8 +31,9 @@ public sealed class BluetoothOptions
 /// <summary>
 /// The Pi's Bluetooth adapter, through BlueZ. Polls BlueZ's objects (often while something is under
 /// way, rarely otherwise), runs pairing and connecting in the background, and reconnects the last
-/// speaker by itself when it comes back in range. The audio itself is not handled here: bluez-alsa
-/// carries it and go-librespot plays into it (deploy/pi/provision.sh sets both up).
+/// speaker by itself when it comes back in range. The audio itself is not handled here: the kiosk
+/// session's PipeWire carries it, and the kiosk browser's Spotify player plays into it
+/// (deploy/pi/provision.sh sets PipeWire up for Bluetooth).
 /// </summary>
 public sealed partial class BluezBluetooth(
     StateStore store,
@@ -350,7 +351,7 @@ public sealed partial class BluezBluetooth(
             _lastConnected = device.Address;
         }
 
-        // The panel plays through one speaker; bluez-alsa sends the sound to the newest connection.
+        // The panel plays through one speaker; PipeWire sends the sound to the newest connection.
         // Read afresh: pairing and connecting can take a minute, and other speakers come and go meanwhile.
         var current = BluezMapper.Read(await bus.GetObjectsAsync(token), options.Value.Adapter);
         foreach (var other in current.Devices.Where(d => d.Connected && d.Audio && !string.Equals(d.Address, device.Address, StringComparison.OrdinalIgnoreCase)))

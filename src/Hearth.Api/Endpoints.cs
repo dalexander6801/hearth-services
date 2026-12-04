@@ -160,6 +160,21 @@ public static class Endpoints
             }
         });
 
+        // The panel's own player (the kiosk browser) asks for a token here. 404 with no Spotify or a
+        // sign-in without the playback permissions; the panel then starts no player. Never cached.
+        api.MapGet("/media/player-token", async (IPanelPlayer player, HttpContext context, CancellationToken ct) =>
+        {
+            context.Response.Headers.CacheControl = "no-store";
+            try
+            {
+                return await player.GetTokenAsync(ct) is { } token ? Results.Ok(token) : Results.NotFound();
+            }
+            catch (MediaBrowseException ex)
+            {
+                return Unavailable(ex);
+            }
+        });
+
         // Taken as text because route binding matches enum names case-sensitively, and the wire form is lower case.
         api.MapPost("/media/{action:alpha}", async (string action, IMediaProvider media, CancellationToken ct) =>
         {

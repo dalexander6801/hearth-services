@@ -152,7 +152,7 @@ public sealed partial class SpotifyMedia(
             try
             {
                 wait = await PollAsync(stoppingToken);
-                var notice = tokens.ExpiryNotice() ?? BrowseNotice();
+                var notice = tokens.ExpiryNotice() ?? BrowseNotice() ?? PlayerNotice();
                 integrations.Report(Integrations.Spotify, notice is null ? IntegrationStatus.Ok : IntegrationStatus.Degraded, notice);
             }
             catch (SpotifySignInExpiredException ex)

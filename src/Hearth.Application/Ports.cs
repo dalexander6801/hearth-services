@@ -64,6 +64,20 @@ public interface IMediaLibrary
     Task<MediaSearchResults> SearchAsync(string query, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// The panel's own speaker. Spotify no longer gives audio to unofficial players, so the kiosk browser
+/// plays Spotify itself (the Web Playback SDK, as <see cref="MediaState.PanelDeviceName"/>) and needs
+/// an access token for it. Only processes on the Pi reach the API (it and nginx listen on localhost).
+/// </summary>
+public interface IPanelPlayer
+{
+    /// <summary>
+    /// Null when there is no Spotify, or the sign-in lacks the playback permissions. Throws
+    /// <see cref="MediaBrowseException"/> when Spotify can't be reached right now.
+    /// </summary>
+    Task<PlayerToken?> GetTokenAsync(CancellationToken cancellationToken);
+}
+
 /// <summary>The music browser can't answer right now; <see cref="Exception.Message"/> says why, in words for the panel.</summary>
 public sealed class MediaBrowseException : Exception
 {

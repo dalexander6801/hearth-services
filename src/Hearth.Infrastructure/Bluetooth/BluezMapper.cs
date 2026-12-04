@@ -108,8 +108,8 @@ internal static class BluezMapper
         var detail = message ?? "";
         if (Mentions(detail, "profile-unavailable", "Protocol not available"))
         {
-            // No A2DP source to connect to: bluez-alsa is not running on the Pi.
-            return "It answered, but the panel's speaker service isn't running.";
+            // No A2DP source to connect to: the kiosk session's PipeWire is not running on the Pi.
+            return "It answered, but the panel's sound service isn't running.";
         }
 
         if (Mentions(detail, "key-missing"))

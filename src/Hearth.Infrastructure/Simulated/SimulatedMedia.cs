@@ -11,7 +11,7 @@ namespace Hearth.Infrastructure.Simulated;
 /// something changes, with clients advancing the progress bar themselves. Its browser answers from
 /// the same catalog, so the panel's music browser works with no Spotify account.
 /// </summary>
-public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integrations, TimeProvider time) : BackgroundService, IMediaProvider, IMediaLibrary
+public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integrations, TimeProvider time) : BackgroundService, IMediaProvider, IMediaLibrary, IPanelPlayer
 {
     // Changed only inside store.Update, which runs under the store's lock.
     private ImmutableQueue<Track> _queue = [];
@@ -127,6 +127,9 @@ public sealed class SimulatedMedia(StateStore store, IntegrationRegistry integra
 
     public Task<MediaSearchResults> SearchAsync(string query, CancellationToken cancellationToken) =>
         Task.FromResult(string.IsNullOrWhiteSpace(query) ? MediaSearchResults.Empty : SimulatedCatalog.Search(query.Trim()));
+
+    /// <summary>No Spotify, so no token: the panel's browser starts no player of its own.</summary>
+    public Task<PlayerToken?> GetTokenAsync(CancellationToken cancellationToken) => Task.FromResult<PlayerToken?>(null);
 
     /// <summary>Where playback is at <paramref name="now"/>, given the last sampled position.</summary>
     internal static int Position(MediaState media, DateTimeOffset now)

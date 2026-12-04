@@ -29,8 +29,8 @@ public sealed class SpotifyOptions
     public string? TokenFile { get; set; }
 
     /// <summary>
-    /// The name of the panel's own Spotify Connect speaker (go-librespot on the Pi, set up by
-    /// deploy/pi/provision.sh). Music chosen on the panel while no speaker is active starts there
+    /// The name of the panel's own Spotify Connect speaker (the kiosk browser's player, see
+    /// SpotifyMedia.Player.cs). Music chosen on the panel while no speaker is active starts there
     /// when the speaker that played last is gone.
     /// </summary>
     public string PanelDeviceName { get; set; } = Domain.MediaState.PanelDeviceName;
@@ -109,6 +109,13 @@ public sealed partial class SpotifyTokens(
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>An access token and when to ask again (a minute before Spotify's own expiry), for the panel's own player.</summary>
+    public async Task<(string Token, DateTimeOffset ExpiresAt)> GetWithExpiryAsync(CancellationToken cancellationToken)
+    {
+        var token = await GetAsync(cancellationToken);
+        return (token, _expiresAt);
     }
 
     public void Dispose() => _gate.Dispose();

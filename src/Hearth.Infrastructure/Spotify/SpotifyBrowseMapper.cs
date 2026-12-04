@@ -76,10 +76,13 @@ internal static class SpotifyBrowseMapper
         $"search?q={Uri.EscapeDataString(query)}&type=track,album,artist,playlist&limit={MediaSearchResults.PerKind}";
 
     /// <summary>Which of <see cref="BrowseScopes"/> a sign-in with <paramref name="granted"/> (space-separated) lacks.</summary>
-    public static IReadOnlyList<string> MissingScopes(string? granted)
+    public static IReadOnlyList<string> MissingScopes(string? granted) => MissingScopes(granted, BrowseScopes);
+
+    /// <summary>Which of <paramref name="needed"/> a sign-in with <paramref name="granted"/> (space-separated) lacks.</summary>
+    public static IReadOnlyList<string> MissingScopes(string? granted, IReadOnlyList<string> needed)
     {
         var have = (granted ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        return [.. BrowseScopes.Where(s => !have.Contains(s, StringComparer.Ordinal))];
+        return [.. needed.Where(s => !have.Contains(s, StringComparer.Ordinal))];
     }
 
     /// <summary>

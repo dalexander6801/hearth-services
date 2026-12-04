@@ -329,6 +329,39 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         }
     }
 
+    [Fact]
+    public async Task Without_Spotify_the_panel_gets_no_player_token()
+    {
+        var response = await app.CreateClient().GetAsync("/api/media/player-token", Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        response.Headers.CacheControl?.NoStore.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_player_token_is_never_cached_and_an_unreachable_Spotify_gives_503()
+    {
+        var expires = DateTimeOffset.UtcNow.AddMinutes(59);
+        await using var giving = app.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IPanelPlayer>(new FixedPlayer(new PlayerToken("access", expires)))));
+        var response = await giving.CreateClient().GetAsync("/api/media/player-token", Ct);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        response.Headers.CacheControl?.NoStore.ShouldBeTrue();
+        (await response.Content.ReadFromJsonAsync<PlayerToken>(Ct)).ShouldBe(new PlayerToken("access", expires));
+
+        await using var refusing = app.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IPanelPlayer>(new FixedPlayer(null, RefusingLibrary.Reason))));
+        var refused = await refusing.CreateClient().GetAsync("/api/media/player-token", Ct);
+        refused.StatusCode.ShouldBe(HttpStatusCode.ServiceUnavailable);
+        (await refused.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("detail").GetString().ShouldBe(RefusingLibrary.Reason);
+    }
+
+    private sealed class FixedPlayer(PlayerToken? token, string? failure = null) : IPanelPlayer
+    {
+        public Task<PlayerToken?> GetTokenAsync(CancellationToken cancellationToken) =>
+            failure is null ? Task.FromResult(token) : throw new MediaBrowseException(failure);
+    }
+
     private sealed class RefusingLibrary : IMediaLibrary
     {
         public const string Reason = "Run deploy/spotify-auth.ps1 again to allow browsing.";

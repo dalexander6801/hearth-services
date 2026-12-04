@@ -79,11 +79,13 @@ public static class ServiceCollectionExtensions
             services.AddSingleton<SpotifyTokens>();
             services.AddProvider<IMediaProvider, SpotifyMedia>();
             services.AddSingleton<IMediaLibrary>(provider => provider.GetRequiredService<SpotifyMedia>());
+            services.AddSingleton<IPanelPlayer>(provider => provider.GetRequiredService<SpotifyMedia>());
         }
         else
         {
             services.AddProvider<IMediaProvider, SimulatedMedia>();
             services.AddSingleton<IMediaLibrary>(provider => provider.GetRequiredService<SimulatedMedia>());
+            services.AddSingleton<IPanelPlayer>(provider => provider.GetRequiredService<SimulatedMedia>());
         }
         var bluetooth = configuration.GetSection(BluetoothOptions.Section).Get<BluetoothOptions>() ?? new BluetoothOptions();
         if (bluetooth.Enabled)

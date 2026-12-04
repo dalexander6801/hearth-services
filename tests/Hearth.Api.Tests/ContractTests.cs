@@ -1,6 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Hearth.Application;
+using Hearth.Domain;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Hearth.Api.Tests;
 
@@ -57,6 +61,23 @@ public sealed class ContractTests(HearthApp app) : IClassFixture<HearthApp>
             "playlists", .. Item("playlists[]"),
         ], ignoreOrder: false);
         found.GetProperty("albums")[0].GetProperty("kind").GetString().ShouldBe("album");
+    }
+
+    [Fact]
+    public async Task Player_token_has_exactly_the_fields_types_ts_describes()
+    {
+        await using var factory = app.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+                services.AddSingleton<IPanelPlayer>(new TokenPlayer(new PlayerToken("access", DateTimeOffset.UtcNow.AddHours(1))))));
+
+        var token = await factory.CreateClient().GetFromJsonAsync<JsonElement>("/api/media/player-token", Ct);
+
+        Paths(token).ShouldBe(["accessToken", "expiresAt"], ignoreOrder: false);
+    }
+
+    private sealed class TokenPlayer(PlayerToken token) : IPanelPlayer
+    {
+        public Task<PlayerToken?> GetTokenAsync(CancellationToken cancellationToken) => Task.FromResult<PlayerToken?>(token);
     }
 
     /// <summary>The fields of a MediaItem under <paramref name="prefix"/>.</summary>

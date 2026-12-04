@@ -46,13 +46,18 @@ if (-not $ClientId) { throw 'No client id. Pass -ClientId, or: dotnet user-secre
 #   playlist-read-collaborative     playlists/{id}), including collaborative ones
 #   user-library-read             saved albums and Liked Songs (GET me/albums, me/tracks)
 #   user-read-recently-played     recent plays (GET me/player/recently-played)
+#   streaming                     the panel's own speaker: the kiosk browser plays Spotify with the
+#   user-read-email                 Web Playback SDK, which requires these three on its token
+#   user-read-private               (GET /api/media/player-token hands it the token)
 # Search, albums and artists need no scope. SpotifyBrowseMapper.BrowseScopes lists the browser's
-# four; the panel's health screen asks for this script again while a sign-in lacks them. Add a scope
+# four and SpotifyMedia.PlayerScopes the player's three; the panel's health screen asks for this
+# script again while a sign-in lacks them. Add a scope
 # here only together with code that calls an endpoint needing it, then run this script again: a
 # refresh token keeps the scopes it was approved with.
 $scopes = @(
     'user-read-playback-state', 'user-modify-playback-state',
-    'playlist-read-private', 'playlist-read-collaborative', 'user-library-read', 'user-read-recently-played'
+    'playlist-read-private', 'playlist-read-collaborative', 'user-library-read', 'user-read-recently-played',
+    'streaming', 'user-read-email', 'user-read-private'
 ) -join ' '
 
 function New-RandomText([int] $length) {
