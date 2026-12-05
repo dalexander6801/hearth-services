@@ -4,9 +4,11 @@ using Hearth.Infrastructure.HomeAssistant;
 using Hearth.Infrastructure.Hue;
 using Hearth.Infrastructure.Nest;
 using Hearth.Infrastructure.Calendars;
+using Hearth.Infrastructure.Health;
 using Hearth.Infrastructure.News;
 using Hearth.Infrastructure.Simulated;
 using Hearth.Infrastructure.Spotify;
+using Hearth.Infrastructure.Strava;
 using Hearth.Infrastructure.Traffic;
 using Hearth.Infrastructure.Weather;
 using Microsoft.Extensions.Configuration;
@@ -326,6 +328,38 @@ public class RegistrationTests
 
         hosted.ShouldContain(typeof(SimulatedNews));
         hosted.ShouldNotContain(typeof(RssNews));
+    }
+
+    [Fact]
+    public void Without_people_the_health_page_shows_made_up_people()
+    {
+        var hosted = HostedServiceTypes([]);
+
+        hosted.ShouldContain(typeof(SimulatedHealth));
+        hosted.ShouldNotContain(typeof(HealthRoster));
+    }
+
+    [Fact]
+    public void With_people_each_health_source_is_read_only_when_it_is_set_up()
+    {
+        var people = new Dictionary<string, string?> { ["Health:People:0:Name"] = "Alex", ["Health:People:1:Name"] = "Sam" };
+        var bare = HostedServiceTypes(people);
+        bare.ShouldContain(typeof(HealthRoster));
+        bare.ShouldNotContain(typeof(SimulatedHealth));
+        bare.ShouldNotContain(typeof(HomeAssistantHealth));
+        bare.ShouldNotContain(typeof(StravaWorkouts));
+
+        var everything = HostedServiceTypes(new(people)
+        {
+            ["HomeAssistant:Token"] = "token",
+            ["Health:People:0:AppleHealth"] = "Health Metrics",
+            ["Health:People:1:StravaRefreshToken"] = "refresh",
+            ["Strava:ClientId"] = "1",
+            ["Strava:ClientSecret"] = "secret",
+        });
+        everything.ShouldContain(typeof(HomeAssistantHealth));
+        everything.ShouldContain(typeof(StravaWorkouts));
+        everything.IndexOf(typeof(HealthRoster)).ShouldBeLessThan(everything.IndexOf(typeof(StravaWorkouts)), "the people are there before their workouts");
     }
 
     [Fact]

@@ -29,6 +29,7 @@ services:
     environment:
       ASPNETCORE_URLS: http://127.0.0.1:5210
       Spotify__TokenFile: /data/spotify-token.json
+      Strava__TokenFile: /data/strava-tokens.json
       Bluetooth__Enabled: "true"
       # Which speaker to reconnect after a restart (addresses only).
       Bluetooth__StateFile: /data/bluetooth.json

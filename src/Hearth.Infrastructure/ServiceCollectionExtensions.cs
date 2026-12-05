@@ -2,12 +2,14 @@ using System.Net.Http.Headers;
 using Hearth.Application;
 using Hearth.Infrastructure.Bluetooth;
 using Hearth.Infrastructure.Calendars;
+using Hearth.Infrastructure.Health;
 using Hearth.Infrastructure.HomeAssistant;
 using Hearth.Infrastructure.Hue;
 using Hearth.Infrastructure.Nest;
 using Hearth.Infrastructure.News;
 using Hearth.Infrastructure.Simulated;
 using Hearth.Infrastructure.Spotify;
+using Hearth.Infrastructure.Strava;
 using Hearth.Infrastructure.Traffic;
 using Hearth.Infrastructure.Weather;
 using Microsoft.Extensions.Configuration;
@@ -35,6 +37,8 @@ public static class ServiceCollectionExtensions
         services.Configure<HomeAssistantOptions>(configuration.GetSection(HomeAssistantOptions.Section));
         services.Configure<NewsOptions>(configuration.GetSection(NewsOptions.Section));
         services.Configure<CalendarOptions>(configuration.GetSection(CalendarOptions.Section));
+        services.Configure<HealthOptions>(configuration.GetSection(HealthOptions.Section));
+        services.Configure<StravaOptions>(configuration.GetSection(StravaOptions.Section));
 
         var hue = configuration.GetSection(HueOptions.Section).Get<HueOptions>() ?? new HueOptions();
         if (hue.IsConfigured)
@@ -137,6 +141,32 @@ public static class ServiceCollectionExtensions
         else
         {
             services.AddHostedService<SimulatedNews>();
+        }
+
+        // Health: the people come from the settings. Apple Health arrives through Home Assistant, workouts from
+        // Strava; a source that isn't set up leaves its part of the page empty. With nobody set, two made-up people.
+        var health = configuration.GetSection(HealthOptions.Section).Get<HealthOptions>() ?? new HealthOptions();
+        if (health.IsConfigured)
+        {
+            // First, so the people are there before either source fills them in.
+            services.AddHostedService<HealthRoster>();
+            if (homeAssistant.IsConfigured && health.AnyAppleHealth)
+            {
+                services.AddHostedService<HomeAssistantHealth>();
+            }
+
+            var strava = configuration.GetSection(StravaOptions.Section).Get<StravaOptions>() ?? new StravaOptions();
+            if (strava.IsConfigured && health.AnyStrava)
+            {
+                services.AddHttpClient(StravaTokens.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15));
+                services.AddHttpClient(StravaWorkouts.HttpClientName, StravaWorkouts.ConfigureClient);
+                services.AddSingleton<StravaTokens>();
+                services.AddHostedService<StravaWorkouts>();
+            }
+        }
+        else
+        {
+            services.AddHostedService<SimulatedHealth>();
         }
 
         services.AddHttpClient(OpenMeteoWeather.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));

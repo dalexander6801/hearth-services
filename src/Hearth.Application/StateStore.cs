@@ -17,6 +17,7 @@ public static class Slices
     public const string Door = "door";
     public const string Cameras = "cameras";
     public const string Car = "car";
+    public const string Health = "health";
     public const string Timers = "timers";
     public const string Routines = "routines";
     public const string System = "system";
@@ -51,6 +52,7 @@ public sealed class StateStore
         [Slices.Door] = s => s.Door,
         [Slices.Cameras] = s => s.Cameras,
         [Slices.Car] = s => s.Car,
+        [Slices.Health] = s => s.Health,
         [Slices.Timers] = s => s.Timers,
         [Slices.Routines] = s => s.Routines,
         [Slices.System] = s => s.System,

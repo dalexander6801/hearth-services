@@ -21,6 +21,7 @@ public sealed record HomeState(
     DoorState Door,
     CamerasState Cameras,
     CarState Car,
+    HealthState Health,
     TimersState Timers,
     RoutinesState Routines,
     SystemState System)
@@ -38,6 +39,7 @@ public sealed record HomeState(
         new DoorState(null, null, null),
         new CamerasState([]),
         CarState.None,
+        HealthState.None,
         new TimersState([]),
         new RoutinesState([]),
         new SystemState("", []));
@@ -769,6 +771,246 @@ public sealed record CarCommand(
 
 /// <summary>One heater: a level, or whether the car sets it by itself.</summary>
 public sealed record CarHeaterCommand(HeatLevel? Level = null, bool? Auto = null);
+
+// Health: each person's Apple Health (sent by the Health Auto Export app into Home Assistant) and their
+// recent workouts from Strava. People are named in settings only. Every reading is null until the phone sends
+// it: a day's totals (activity, food) only count on the day they were sent; the rest stand for a while after.
+
+public sealed record HealthState(IReadOnlyList<HealthPerson> People)
+{
+    public static HealthState None { get; } = new([]);
+
+    /// <summary>The state with one person changed; unchanged when nobody has that id.</summary>
+    public HealthState Update(string personId, Func<HealthPerson, HealthPerson> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        return People.Any(p => p.Id == personId)
+            ? new HealthState([.. People.Select(p => p.Id == personId ? change(p) : p)])
+            : this;
+    }
+
+    public bool Equals(HealthState? other) => other is not null && People.SequenceEqual(other.People);
+
+    public override int GetHashCode() => People.Count;
+}
+
+/// <param name="Id">Stable for the life of the settings, such as <c>person-1</c>.</param>
+/// <param name="Name">As set in the settings.</param>
+/// <param name="Other">Every other reading the phone sends, as it sends it, by name.</param>
+/// <param name="Week">The last seven days, oldest first, today last.</param>
+/// <param name="Workouts">From Strava, newest first.</param>
+/// <param name="HealthSyncedAt">When the phone last sent Apple Health readings.</param>
+/// <param name="AppleHealth">Apple Health is set up for this person.</param>
+/// <param name="Strava">Strava is set up for this person.</param>
+public sealed record HealthPerson(
+    string Id,
+    string Name,
+    HealthActivity Activity,
+    HealthHeart Heart,
+    HealthSleep Sleep,
+    HealthNutrition Nutrition,
+    HealthMobility Mobility,
+    HealthBody Body,
+    IReadOnlyList<HealthReading> Other,
+    IReadOnlyList<HealthDay> Week,
+    IReadOnlyList<Workout> Workouts,
+    DateTimeOffset? HealthSyncedAt,
+    bool AppleHealth,
+    bool Strava)
+{
+    /// <summary>Someone with nothing read yet.</summary>
+    public static HealthPerson Empty(string id, string name, bool appleHealth, bool strava) =>
+        new(id, name, HealthActivity.None, HealthHeart.None, HealthSleep.None, HealthNutrition.None, HealthMobility.None,
+            HealthBody.None, [], [], [], null, appleHealth, strava);
+
+    public bool Equals(HealthPerson? other) =>
+        other is not null
+        && Id == other.Id
+        && Name == other.Name
+        && Activity == other.Activity
+        && Heart == other.Heart
+        && Sleep == other.Sleep
+        && Nutrition == other.Nutrition
+        && Mobility == other.Mobility
+        && Body == other.Body
+        && Other.SequenceEqual(other.Other)
+        && Week.SequenceEqual(other.Week)
+        && Workouts.SequenceEqual(other.Workouts)
+        && HealthSyncedAt == other.HealthSyncedAt
+        && AppleHealth == other.AppleHealth
+        && Strava == other.Strava;
+
+    public override int GetHashCode() => HashCode.Combine(Id, Activity, Week.Count, Workouts.Count);
+}
+
+/// <summary>Today's movement so far.</summary>
+/// <param name="ActiveCalories">Energy burned moving, in kilocalories.</param>
+/// <param name="RestingCalories">Energy burned at rest (basal), in kilocalories.</param>
+/// <param name="MoveMinutes">Apple's move time, used in place of calories by some.</param>
+/// <param name="StandHours">Hours with at least a minute of standing.</param>
+/// <param name="DistanceMiles">Walking and running.</param>
+/// <param name="DaylightMinutes">Time spent in daylight.</param>
+public sealed record HealthActivity(
+    int? Steps,
+    int? ActiveCalories,
+    int? RestingCalories,
+    int? ExerciseMinutes,
+    int? MoveMinutes,
+    int? StandHours,
+    int? StandMinutes,
+    double? DistanceMiles,
+    double? CyclingMiles,
+    int? SwimmingYards,
+    int? FlightsClimbed,
+    int? DaylightMinutes)
+{
+    public static HealthActivity None { get; } = new(null, null, null, null, null, null, null, null, null, null, null, null);
+}
+
+/// <summary>The heart and breathing, as the watch last measured them (today's figures where it measures all day).</summary>
+/// <param name="Resting">Beats a minute at rest.</param>
+/// <param name="Average">Today's average, lowest and highest.</param>
+/// <param name="Walking">Average while walking.</param>
+/// <param name="VariabilityMs">Heart rate variability (SDNN).</param>
+/// <param name="RespiratoryRate">Breaths a minute.</param>
+/// <param name="UpdatedAt">When the phone last changed any of these.</param>
+public sealed record HealthHeart(
+    int? Resting,
+    int? Average,
+    int? Lowest,
+    int? Highest,
+    int? Walking,
+    int? VariabilityMs,
+    double? RespiratoryRate,
+    int? BloodOxygenPercent,
+    DateTimeOffset? UpdatedAt)
+{
+    public static HealthHeart None { get; } = new(null, null, null, null, null, null, null, null, null);
+}
+
+/// <summary>Last night's sleep, by stage, in hours; null when the phone hasn't sent a night since yesterday.</summary>
+/// <param name="TotalHours">Asleep, all stages together.</param>
+/// <param name="AwakeHours">Awake during the night.</param>
+/// <param name="InBedHours">In bed, where a phone or bed sensor tracks it rather than a watch.</param>
+public sealed record HealthSleep(
+    double? TotalHours,
+    double? CoreHours,
+    double? DeepHours,
+    double? RemHours,
+    double? AwakeHours,
+    double? InBedHours,
+    DateTimeOffset? UpdatedAt)
+{
+    public static HealthSleep None { get; } = new(null, null, null, null, null, null, null);
+}
+
+/// <summary>What has been logged as eaten and drunk today (by an app such as Lose It! writing to Apple Health).</summary>
+/// <param name="Calories">Dietary energy, in kilocalories.</param>
+/// <param name="AlcoholDrinks">Standard drinks.</param>
+/// <param name="Micronutrients">Vitamins, minerals and the finer fats, as logged.</param>
+public sealed record HealthNutrition(
+    int? Calories,
+    double? ProteinG,
+    double? CarbsG,
+    double? FatG,
+    double? SaturatedFatG,
+    double? FiberG,
+    double? SugarG,
+    double? SodiumMg,
+    double? CholesterolMg,
+    double? WaterFlOz,
+    double? CaffeineMg,
+    double? AlcoholDrinks,
+    IReadOnlyList<HealthReading> Micronutrients)
+{
+    public static HealthNutrition None { get; } = new(null, null, null, null, null, null, null, null, null, null, null, null, []);
+
+    public bool Equals(HealthNutrition? other) =>
+        other is not null
+        && Calories == other.Calories
+        && ProteinG == other.ProteinG
+        && CarbsG == other.CarbsG
+        && FatG == other.FatG
+        && SaturatedFatG == other.SaturatedFatG
+        && FiberG == other.FiberG
+        && SugarG == other.SugarG
+        && SodiumMg == other.SodiumMg
+        && CholesterolMg == other.CholesterolMg
+        && WaterFlOz == other.WaterFlOz
+        && CaffeineMg == other.CaffeineMg
+        && AlcoholDrinks == other.AlcoholDrinks
+        && Micronutrients.SequenceEqual(other.Micronutrients);
+
+    public override int GetHashCode() => HashCode.Combine(Calories, ProteinG, Micronutrients.Count);
+}
+
+/// <summary>How the person walks, as the phone measures it in a pocket, and their hearing exposure.</summary>
+/// <param name="AsymmetryPercent">Of steps where one foot moves faster than the other.</param>
+/// <param name="DoubleSupportPercent">Of the time walking with both feet on the ground.</param>
+/// <param name="SixMinuteWalkFeet">How far the phone estimates they could walk in six minutes.</param>
+/// <param name="HeadphoneAudioDb">The day's headphone level, in decibels.</param>
+/// <param name="PhysicalEffortMets">Today's effort, in METs (kcal per hour per kg).</param>
+public sealed record HealthMobility(
+    double? WalkingSpeedMph,
+    double? StepLengthIn,
+    double? AsymmetryPercent,
+    double? DoubleSupportPercent,
+    double? StairUpFtPerSec,
+    double? StairDownFtPerSec,
+    int? SixMinuteWalkFeet,
+    double? HeadphoneAudioDb,
+    double? PhysicalEffortMets,
+    DateTimeOffset? UpdatedAt)
+{
+    public static HealthMobility None { get; } = new(null, null, null, null, null, null, null, null, null, null);
+}
+
+/// <param name="WeightLb">The latest weighing, however old.</param>
+public sealed record HealthBody(double? WeightLb, DateTimeOffset? WeighedAt, double? BodyFatPercent, double? BodyMassIndex)
+{
+    public static HealthBody None { get; } = new(null, null, null, null);
+}
+
+/// <summary>One reading as the phone sent it.</summary>
+/// <param name="Id">The metric's id in Health Auto Export, such as <c>vitamin_c</c>.</param>
+/// <param name="Name">Readable, such as "Vitamin C".</param>
+/// <param name="Unit">As Apple Health gives it, such as <c>mg</c> or <c>count/min</c>; empty for none.</param>
+/// <param name="At">When the phone last changed it.</param>
+public sealed record HealthReading(string Id, string Name, double Value, string Unit, DateTimeOffset At);
+
+/// <summary>One day; each null when the phone sent nothing for it that day.</summary>
+/// <param name="SleepHours">The night that ended that morning.</param>
+/// <param name="CaloriesEaten">Dietary energy logged.</param>
+/// <param name="WeightLb">That day's weighing.</param>
+public sealed record HealthDay(
+    DateOnly Date,
+    int? Steps,
+    int? ExerciseMinutes,
+    int? ActiveCalories,
+    int? StandHours,
+    double? SleepHours,
+    int? RestingHeartRate,
+    int? VariabilityMs,
+    int? CaloriesEaten,
+    double? WeightLb);
+
+public enum WorkoutKind { Run, Ride, Walk, Hike, Swim, Strength, Yoga, Other }
+
+/// <summary>One workout from Strava.</summary>
+/// <param name="Name">As titled in Strava, such as "Morning Run".</param>
+/// <param name="MovingSeconds">Time spent moving, which leaves out stops.</param>
+/// <param name="DistanceMiles">Null for workouts that go nowhere, such as weights.</param>
+/// <param name="ElevationFeet">Climbing; null when there was none.</param>
+/// <param name="AverageHeartRate">Beats a minute, when a heart rate monitor was worn.</param>
+public sealed record Workout(
+    string Id,
+    WorkoutKind Kind,
+    string Name,
+    DateTimeOffset Start,
+    int MovingSeconds,
+    double? DistanceMiles,
+    double? ElevationFeet,
+    int? AverageHeartRate);
 
 // Timers and routines
 

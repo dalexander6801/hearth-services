@@ -68,6 +68,43 @@ public class DomainRulesTests
         }
     }
 
+    [Fact]
+    public void Health_people_are_equal_by_value_with_their_lists_compared_item_by_item()
+    {
+        static HealthPerson Person() => new(
+            "person-1",
+            "Alex",
+            HealthActivity.None with { Steps = 10 },
+            HealthHeart.None with { Resting = 60 },
+            HealthSleep.None with { TotalHours = 7 },
+            HealthNutrition.None with { Micronutrients = [new HealthReading("iron", "Iron", 1, "mg", DateTimeOffset.UnixEpoch)] },
+            HealthMobility.None with { WalkingSpeedMph = 3 },
+            HealthBody.None with { WeightLb = 150 },
+            [new HealthReading("x", "X", 1, "", DateTimeOffset.UnixEpoch)],
+            [new HealthDay(new DateOnly(2026, 12, 5), 10, null, null, null, null, null, null, null, null)],
+            [new Workout("w", WorkoutKind.Run, "Run", DateTimeOffset.UnixEpoch, 60, 1, null, null)],
+            DateTimeOffset.UnixEpoch,
+            AppleHealth: true,
+            Strava: true);
+
+        var person = Person();
+        Person().ShouldBe(person);
+        new HealthState([Person()]).ShouldBe(new HealthState([person]));
+
+        // Every property, changed on its own, makes it a different person.
+        var other = HealthPerson.Empty("person-2", "Sam", appleHealth: false, strava: false);
+        foreach (var property in typeof(HealthPerson).GetProperties().Where(p => p.CanWrite))
+        {
+            var changed = person with { };
+            property.SetValue(changed, property.GetValue(other));
+            changed.ShouldNotBe(person, property.Name);
+        }
+
+        var health = new HealthState([person]);
+        health.Update("person-1", p => p with { Name = "Renamed" }).People[0].Name.ShouldBe("Renamed");
+        health.Update("nobody", p => p with { Name = "Renamed" }).ShouldBeSameAs(health);
+    }
+
     [Theory]
     [InlineData(70.4, 70)]
     [InlineData(40, 59)]

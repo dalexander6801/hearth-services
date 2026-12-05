@@ -1,0 +1,902 @@
+[
+ {
+  "entity_id": "hae.healthmetrics_step_count",
+  "state": "6234",
+  "attributes": {
+   "unit_of_measurement": "count"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_active_energy",
+  "state": "1600.4",
+  "attributes": {
+   "unit_of_measurement": "kJ"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_basal_energy_burned",
+  "state": "1231.87",
+  "attributes": {
+   "unit_of_measurement": "kcal"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_apple_exercise_time",
+  "state": "32",
+  "attributes": {
+   "unit_of_measurement": "min"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_apple_move_time",
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "min"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_apple_stand_hour",
+  "state": "11",
+  "attributes": {
+   "unit_of_measurement": "count"
+  },
+  "last_changed": "2026-12-04T23:00:00.000000+00:00",
+  "last_reported": "2026-12-04T23:00:00.000000+00:00",
+  "last_updated": "2026-12-04T23:00:00.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_apple_stand_time",
+  "state": "26",
+  "attributes": {
+   "unit_of_measurement": "min"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_walking_running_distance",
+  "state": "4.2",
+  "attributes": {
+   "unit_of_measurement": "km"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_cycling_distance",
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "mi"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_swimming_distance",
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "yd"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_flights_climbed",
+  "state": "3.78",
+  "attributes": {
+   "unit_of_measurement": "count"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_time_in_daylight",
+  "state": "29",
+  "attributes": {
+   "unit_of_measurement": "min"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_resting_heart_rate",
+  "state": "57",
+  "attributes": {
+   "unit_of_measurement": "count/min"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_heart_rate_avg",
+  "state": "67",
+  "attributes": {
+   "unit_of_measurement": "count/min"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_heart_rate_min",
+  "state": "48",
+  "attributes": {
+   "unit_of_measurement": "count/min"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_heart_rate_max",
+  "state": "131",
+  "attributes": {
+   "unit_of_measurement": "count/min"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_walking_heart_rate_average",
+  "state": "90",
+  "attributes": {
+   "unit_of_measurement": "count/min"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_heart_rate_variability",
+  "state": "51",
+  "attributes": {
+   "unit_of_measurement": "ms"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_heart_rate_variability_rmssd",
+  "state": "21",
+  "attributes": {
+   "unit_of_measurement": "ms"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_respiratory_rate",
+  "state": "16.5",
+  "attributes": {
+   "unit_of_measurement": "count/min"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_blood_oxygen_saturation",
+  "state": "0.96",
+  "attributes": {
+   "unit_of_measurement": "%"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_sleep_analysis_totalsleep",
+  "state": "6.31",
+  "attributes": {
+   "unit_of_measurement": "hr"
+  },
+  "last_changed": "2026-12-05T11:05:00.000000+00:00",
+  "last_reported": "2026-12-05T11:05:00.000000+00:00",
+  "last_updated": "2026-12-05T11:05:00.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_sleep_analysis_core",
+  "state": "4.19",
+  "attributes": {
+   "unit_of_measurement": "hr"
+  },
+  "last_changed": "2026-12-05T11:05:00.000000+00:00",
+  "last_reported": "2026-12-05T11:05:00.000000+00:00",
+  "last_updated": "2026-12-05T11:05:00.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_sleep_analysis_deep",
+  "state": "0.51",
+  "attributes": {
+   "unit_of_measurement": "hr"
+  },
+  "last_changed": "2026-12-05T11:05:00.000000+00:00",
+  "last_reported": "2026-12-05T11:05:00.000000+00:00",
+  "last_updated": "2026-12-05T11:05:00.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_sleep_analysis_rem",
+  "state": "1.61",
+  "attributes": {
+   "unit_of_measurement": "hr"
+  },
+  "last_changed": "2026-12-05T11:05:00.000000+00:00",
+  "last_reported": "2026-12-05T11:05:00.000000+00:00",
+  "last_updated": "2026-12-05T11:05:00.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_sleep_analysis_awake",
+  "state": "0.19",
+  "attributes": {
+   "unit_of_measurement": "hr"
+  },
+  "last_changed": "2026-12-05T11:05:00.000000+00:00",
+  "last_reported": "2026-12-05T11:05:00.000000+00:00",
+  "last_updated": "2026-12-05T11:05:00.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_sleep_analysis_inbed",
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "hr"
+  },
+  "last_changed": "2026-12-05T11:05:00.000000+00:00",
+  "last_reported": "2026-12-05T11:05:00.000000+00:00",
+  "last_updated": "2026-12-05T11:05:00.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_sleep_analysis_asleep",
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "hr"
+  },
+  "last_changed": "2026-12-05T11:05:00.000000+00:00",
+  "last_reported": "2026-12-05T11:05:00.000000+00:00",
+  "last_updated": "2026-12-05T11:05:00.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_dietary_energy",
+  "state": "413.8",
+  "attributes": {
+   "unit_of_measurement": "kcal"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_protein",
+  "state": "46.16",
+  "attributes": {
+   "unit_of_measurement": "g"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_carbohydrates",
+  "state": "42.82",
+  "attributes": {
+   "unit_of_measurement": "g"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_total_fat",
+  "state": "4.96",
+  "attributes": {
+   "unit_of_measurement": "g"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_saturated_fat",
+  "state": "1.39",
+  "attributes": {
+   "unit_of_measurement": "g"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_fiber",
+  "state": "5.52",
+  "attributes": {
+   "unit_of_measurement": "g"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_dietary_sugar",
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "g"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_sodium",
+  "state": "92.36",
+  "attributes": {
+   "unit_of_measurement": "mg"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_cholesterol",
+  "state": "105.4",
+  "attributes": {
+   "unit_of_measurement": "mg"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_dietary_water",
+  "state": "500",
+  "attributes": {
+   "unit_of_measurement": "mL"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_caffeine",
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "mg"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_alcohol_consumption",
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "count"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_vitamin_c",
+  "state": "12.5",
+  "attributes": {
+   "unit_of_measurement": "mg"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_riboflavin",
+  "state": "0.04",
+  "attributes": {
+   "unit_of_measurement": "mg"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_folate",
+  "state": "89.4",
+  "attributes": {
+   "unit_of_measurement": "mcg"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_iron",
+  "state": "1.26",
+  "attributes": {
+   "unit_of_measurement": "mg"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_walking_speed",
+  "state": "2.62",
+  "attributes": {
+   "unit_of_measurement": "mi/hr"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_walking_step_length",
+  "state": "69",
+  "attributes": {
+   "unit_of_measurement": "cm"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_walking_asymmetry_percentage",
+  "state": "25",
+  "attributes": {
+   "unit_of_measurement": "%"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_walking_double_support_percentage",
+  "state": "33.3",
+  "attributes": {
+   "unit_of_measurement": "%"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_stair_speed_up",
+  "state": "0.91",
+  "attributes": {
+   "unit_of_measurement": "ft/s"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_stair_speed_down",
+  "state": "1.28",
+  "attributes": {
+   "unit_of_measurement": "ft/s"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_six_minute_walking_test_distance",
+  "state": "500",
+  "attributes": {
+   "unit_of_measurement": "m"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_headphone_audio_exposure",
+  "state": "88.3",
+  "attributes": {
+   "unit_of_measurement": "dBASPL"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_physical_effort",
+  "state": "2.37",
+  "attributes": {
+   "unit_of_measurement": "kcal/hr·kg"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_weight_body_mass",
+  "state": "100.2",
+  "attributes": {
+   "unit_of_measurement": "kg"
+  },
+  "last_changed": "2026-11-20T13:00:00.000000+00:00",
+  "last_reported": "2026-11-20T13:00:00.000000+00:00",
+  "last_updated": "2026-11-20T13:00:00.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_number_of_times_fallen",
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "count"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_blood_alcohol_content",
+  "state": "0",
+  "attributes": {
+   "unit_of_measurement": "%"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_electrodermal_activity",
+  "state": "2",
+  "attributes": {
+   "unit_of_measurement": "count"
+  },
+  "last_changed": "2026-11-01T13:00:00.000000+00:00",
+  "last_reported": "2026-11-01T13:00:00.000000+00:00",
+  "last_updated": "2026-11-01T13:00:00.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.healthmetrics_symptom_headache",
+  "state": "Mild",
+  "attributes": {
+   "friendly_name": "hae.healthmetrics_symptom_headache"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "hae.otherphone_step_count",
+  "state": "unavailable",
+  "attributes": {
+   "friendly_name": "hae.otherphone_step_count"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.living_room_temperature",
+  "state": "20.5",
+  "attributes": {
+   "unit_of_measurement": "°C"
+  },
+  "last_changed": "2026-12-05T18:34:18.000000+00:00",
+  "last_reported": "2026-12-05T18:34:18.000000+00:00",
+  "last_updated": "2026-12-05T18:34:18.000000+00:00",
+  "context": {
+   "id": "01JHEALTHCONTEXT000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ }
+]

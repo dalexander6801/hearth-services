@@ -1,0 +1,115 @@
+[
+ {
+  "resource_state": 2,
+  "athlete": {
+   "id": 1001,
+   "resource_state": 1
+  },
+  "name": "Lunch Ride",
+  "distance": 22852.6,
+  "moving_time": 3720,
+  "elapsed_time": 3840,
+  "total_elevation_gain": 148.1,
+  "type": "GravelRide",
+  "sport_type": "GravelRide",
+  "id": 9000000001,
+  "start_date": "2026-12-02T17:00:00Z",
+  "start_date_local": "2026-12-02T17:00:00Z",
+  "timezone": "(GMT-05:00) America/New_York",
+  "kudos_count": 2,
+  "trainer": false,
+  "commute": false,
+  "manual": false,
+  "private": false,
+  "visibility": "everyone",
+  "has_heartrate": true,
+  "average_heartrate": 138.4,
+  "max_heartrate": 163.4
+ },
+ {
+  "resource_state": 2,
+  "athlete": {
+   "id": 1001,
+   "resource_state": 1
+  },
+  "name": "Morning Run",
+  "distance": 5648.7,
+  "moving_time": 1984,
+  "elapsed_time": 2104,
+  "total_elevation_gain": 34.2,
+  "type": "Run",
+  "sport_type": "Run",
+  "id": 9000000002,
+  "start_date": "2026-12-04T11:30:00Z",
+  "start_date_local": "2026-12-04T11:30:00Z",
+  "timezone": "(GMT-05:00) America/New_York",
+  "kudos_count": 2,
+  "trainer": false,
+  "commute": false,
+  "manual": false,
+  "private": false,
+  "visibility": "everyone",
+  "has_heartrate": true,
+  "average_heartrate": 151.6,
+  "max_heartrate": 176.6
+ },
+ {
+  "resource_state": 2,
+  "athlete": {
+   "id": 1001,
+   "resource_state": 1
+  },
+  "name": "Evening Weights",
+  "distance": 0,
+  "moving_time": 2700,
+  "elapsed_time": 2820,
+  "total_elevation_gain": 0,
+  "type": "WeightTraining",
+  "sport_type": "WeightTraining",
+  "id": 9000000003,
+  "start_date": "2026-12-03T23:00:00Z",
+  "start_date_local": "2026-12-03T23:00:00Z",
+  "timezone": "(GMT-05:00) America/New_York",
+  "kudos_count": 2,
+  "trainer": false,
+  "commute": false,
+  "manual": false,
+  "private": false,
+  "visibility": "everyone",
+  "has_heartrate": false
+ },
+ {
+  "resource_state": 2,
+  "athlete": {
+   "id": 1001,
+   "resource_state": 1
+  },
+  "name": "  ",
+  "distance": 6400.2,
+  "moving_time": 5400,
+  "elapsed_time": 5520,
+  "total_elevation_gain": 210,
+  "type": "Snowshoe",
+  "sport_type": "Snowshoe",
+  "id": 9000000004,
+  "start_date": "2026-11-28T15:00:00Z",
+  "start_date_local": "2026-11-28T15:00:00Z",
+  "timezone": "(GMT-05:00) America/New_York",
+  "kudos_count": 2,
+  "trainer": false,
+  "commute": false,
+  "manual": false,
+  "private": false,
+  "visibility": "everyone",
+  "has_heartrate": false
+ },
+ {
+  "id": "not-a-number",
+  "name": "Broken",
+  "start_date": "2026-12-01T10:00:00Z"
+ },
+ {
+  "id": 9000000005,
+  "name": "No start"
+ }
+]

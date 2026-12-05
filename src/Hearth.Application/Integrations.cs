@@ -30,5 +30,9 @@ public static class Integrations
 
     public static IntegrationInfo Car { get; } = new("car", "Tesla");
 
-    public static IReadOnlyList<IntegrationInfo> All { get; } = [Hue, Spotify, Bluetooth, Nest, Traffic, Weather, Calendar, News, Ring, Cameras, Plugs, Car];
+    public static IntegrationInfo AppleHealth { get; } = new("apple-health", "Apple Health");
+
+    public static IntegrationInfo Strava { get; } = new("strava", "Strava");
+
+    public static IReadOnlyList<IntegrationInfo> All { get; } = [Hue, Spotify, Bluetooth, Nest, Traffic, Weather, Calendar, News, Ring, Cameras, Plugs, Car, AppleHealth, Strava];
 }
