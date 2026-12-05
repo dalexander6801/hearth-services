@@ -497,6 +497,53 @@ public sealed record CarHeater(string Id, string Name, HeatLevel Level, IReadOnl
 /// <param name="Volume">0 to 100.</param>
 public sealed record CarMedia(bool Playing, string? Title, string? Artist, string? Source, int Volume);
 
+/// <summary>One tyre: its pressure in psi, and whether the car warns that it is low. Null where the car doesn't say.</summary>
+public sealed record CarTyre(double? Psi, bool? Low)
+{
+    public static CarTyre Unknown { get; } = new(null, null);
+}
+
+public sealed record CarTyres(CarTyre FrontLeft, CarTyre FrontRight, CarTyre RearLeft, CarTyre RearRight)
+{
+    public static CarTyres Unknown { get; } = new(CarTyre.Unknown, CarTyre.Unknown, CarTyre.Unknown, CarTyre.Unknown);
+}
+
+/// <summary>
+/// The car's readouts, for its Diagnostics page. Each is null where the car doesn't say, which includes the ones turned off
+/// in Home Assistant (Tesla Fleet starts tyre pressures, the odometer and others off). Distances in miles, speeds in mph.
+/// </summary>
+/// <param name="UsableBatteryPercent">The charge the car can use, a little under <see cref="CarState.BatteryPercent"/> in the cold.</param>
+/// <param name="BatteryHeater">The battery is warming itself.</param>
+/// <param name="ChargerVolts">What the charger supplies; a few volts with nothing plugged in.</param>
+/// <param name="ChargeRateMph">Miles of range added an hour of charging.</param>
+/// <param name="ChargeCable">The kind of cable plugged in, as the car names it, such as <c>IEC</c> or <c>SAE</c>.</param>
+/// <param name="FastCharger">The kind of fast charger, as the car names it, such as <c>Supercharger</c>.</param>
+/// <param name="ScheduledCharging">A scheduled charge is waiting to start.</param>
+/// <param name="Preconditioning">The car is warming or cooling the cabin and battery before a drive.</param>
+/// <param name="OverheatCooling">Cabin overheat protection is cooling the car.</param>
+/// <param name="Dashcam">The dashcam is recording.</param>
+/// <param name="DriverPresent">Someone is in the driver's seat.</param>
+/// <param name="LatestVersion">The software waiting to install; null when the car is up to date.</param>
+public sealed record CarDiagnostics(
+    CarTyres Tyres,
+    double? OdometerMiles,
+    int? UsableBatteryPercent,
+    bool? BatteryHeater,
+    double? ChargerVolts,
+    double? ChargerAmps,
+    double? ChargeRateMph,
+    string? ChargeCable,
+    string? FastCharger,
+    bool? ScheduledCharging,
+    bool? Preconditioning,
+    bool? OverheatCooling,
+    bool? Dashcam,
+    bool? DriverPresent,
+    string? LatestVersion)
+{
+    public static CarDiagnostics None { get; } = new(CarTyres.Unknown, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+}
+
 /// <param name="Present">There is a car: false shows no Car page.</param>
 /// <param name="Awake">Online. An asleep car still shows what it last reported, and wakes for a command.</param>
 /// <param name="ChargeAmps">What the car asks of the charger; null when it doesn't say.</param>
@@ -507,6 +554,7 @@ public sealed record CarMedia(bool Playing, string? Title, string? Artist, strin
 /// <param name="Location">"Home", "Away" or the name of the zone it is in; never a position.</param>
 /// <param name="Actions">The <see cref="CarAction"/>s this car offers.</param>
 /// <param name="Problem">Why the last command failed, in the car's words; cleared by the next command that works.</param>
+/// <param name="Diagnostics">The car's readouts, for its Diagnostics page.</param>
 public sealed record CarState(
     bool Present,
     string Name,
@@ -539,7 +587,8 @@ public sealed record CarState(
     CarMedia? Media,
     IReadOnlyList<CarAction> Actions,
     string? SoftwareVersion,
-    string? Problem)
+    string? Problem,
+    CarDiagnostics Diagnostics)
 {
     public const int MinChargeLimit = 50;
     public const int MaxChargeLimit = 100;
@@ -565,14 +614,14 @@ public sealed record CarState(
         && Heaters.SequenceEqual(other.Heaters) && Sentry == other.Sentry && FrunkOpen == other.FrunkOpen && TrunkOpen == other.TrunkOpen
         && ChargePortOpen == other.ChargePortOpen && WindowsOpen == other.WindowsOpen && Open.SequenceEqual(other.Open)
         && Location == other.Location && Media == other.Media && Actions.SequenceEqual(other.Actions)
-        && SoftwareVersion == other.SoftwareVersion && Problem == other.Problem;
+        && SoftwareVersion == other.SoftwareVersion && Problem == other.Problem && Diagnostics == other.Diagnostics;
 
     public override int GetHashCode() => HashCode.Combine(Name, Locked, BatteryPercent, Charging, ClimateOn, Problem);
 
     /// <summary>No car: the panel shows no Car page.</summary>
     public static CarState None { get; } = new(
         false, "", false, false, null, null, CarCharging.Disconnected, false, null, null, null, MinChargeLimit, null, 0,
-        false, CarKeeper.Off, 70, null, null, false, [], false, null, null, null, null, [], null, null, [], null, null);
+        false, CarKeeper.Off, 70, null, null, false, [], false, null, null, null, null, [], null, null, [], null, null, CarDiagnostics.None);
 
     public static int NormalizeChargeLimit(int percent) => Math.Clamp(percent, MinChargeLimit, MaxChargeLimit);
 

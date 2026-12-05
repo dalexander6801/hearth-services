@@ -623,5 +623,240 @@
    "parent_id": null,
    "user_id": null
   }
+ },
+ {
+  "entity_id": "sensor.model_3_tire_pressure_front_left",
+  "state": "2.9",
+  "attributes": {
+   "unit_of_measurement": "bar",
+   "device_class": "pressure",
+   "state_class": "measurement",
+   "friendly_name": "Model 3 tire pressure front left"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_tire_pressure_front_right",
+  "state": "2.875",
+  "attributes": {
+   "unit_of_measurement": "bar",
+   "device_class": "pressure",
+   "state_class": "measurement",
+   "friendly_name": "Model 3 tire pressure front right"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_tire_pressure_rear_left",
+  "state": "2.4",
+  "attributes": {
+   "unit_of_measurement": "bar",
+   "device_class": "pressure",
+   "state_class": "measurement",
+   "friendly_name": "Model 3 tire pressure rear left"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "binary_sensor.model_3_tire_pressure_warning_front_left",
+  "state": "off",
+  "attributes": {
+   "device_class": "problem",
+   "friendly_name": "Model 3 tire pressure warning front left"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "binary_sensor.model_3_tire_pressure_warning_rear_left",
+  "state": "on",
+  "attributes": {
+   "device_class": "problem",
+   "friendly_name": "Model 3 tire pressure warning rear left"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_odometer",
+  "state": "18342.37",
+  "attributes": {
+   "unit_of_measurement": "mi",
+   "device_class": "distance",
+   "state_class": "total_increasing",
+   "friendly_name": "Model 3 odometer"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_usable_battery_level",
+  "state": "63",
+  "attributes": {
+   "unit_of_measurement": "%",
+   "device_class": "battery",
+   "friendly_name": "Model 3 usable battery level"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "binary_sensor.model_3_battery_heater",
+  "state": "off",
+  "attributes": {
+   "device_class": "heat",
+   "friendly_name": "Model 3 battery heater"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_charger_voltage",
+  "state": "239.6",
+  "attributes": {
+   "unit_of_measurement": "V",
+   "device_class": "voltage",
+   "friendly_name": "Model 3 charger voltage"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_charger_current",
+  "state": "31.8",
+  "attributes": {
+   "unit_of_measurement": "A",
+   "device_class": "current",
+   "friendly_name": "Model 3 charger current"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_charge_rate",
+  "state": "28.4",
+  "attributes": {
+   "unit_of_measurement": "mph",
+   "device_class": "speed",
+   "friendly_name": "Model 3 charge rate"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_charge_cable",
+  "state": "SAE",
+  "attributes": {
+   "friendly_name": "Model 3 charge cable"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_fast_charger_type",
+  "state": "<invalid>",
+  "attributes": {
+   "friendly_name": "Model 3 fast charger type"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "binary_sensor.model_3_dashcam",
+  "state": "on",
+  "attributes": {
+   "device_class": "running",
+   "friendly_name": "Model 3 dashcam"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "binary_sensor.model_3_user_present",
+  "state": "off",
+  "attributes": {
+   "device_class": "presence",
+   "friendly_name": "Model 3 user present"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
  }
 ]

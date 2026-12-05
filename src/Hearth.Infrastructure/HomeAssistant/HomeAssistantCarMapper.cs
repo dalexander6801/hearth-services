@@ -57,12 +57,34 @@ internal static class HomeAssistantCarMapper
     public const string Media = "media";
     public const string Update = "update";
 
+    // Diagnostics.
+    public const string Odometer = "odometer";
+    public const string UsableBattery = "usable-battery";
+    public const string BatteryHeater = "battery-heater";
+    public const string ChargerVolts = "charger-volts";
+    public const string ChargerAmps = "charger-amps";
+    public const string ChargeRate = "charge-rate";
+    public const string CableType = "cable-type";
+    public const string FastCharger = "fast-charger";
+    public const string ScheduledCharging = "scheduled-charging";
+    public const string Preconditioning = "preconditioning";
+    public const string OverheatCooling = "overheat-cooling";
+    public const string Dashcam = "dashcam";
+    public const string DriverPresent = "driver-present";
+    private const string PressurePrefix = "pressure:";
+    private const string LowPrefix = "low:";
+
     private const string HeaterPrefix = "heater:";
     private const string AutoPrefix = "auto:";
     private const string ActionPrefix = "action:";
     private const string OpeningPrefix = "opening:";
 
     private const double KmPerMile = 1.609344;
+    private const double PsiPerBar = 14.5038;
+    private const double KpaPerPsi = 6.89476;
+
+    /// <summary>The tyres by the end of their keys: <c>vehicle_state_tpms_pressure_fl</c> and so on.</summary>
+    private static readonly string[] Wheels = ["fl", "fr", "rl", "rr"];
 
     private static readonly HeatLevel[] SeatLevels = [HeatLevel.Off, HeatLevel.Low, HeatLevel.Medium, HeatLevel.High];
     private static readonly HeatLevel[] WheelLevels = [HeatLevel.Off, HeatLevel.Low, HeatLevel.High];
@@ -131,7 +153,26 @@ internal static class HomeAssistantCarMapper
             [("device_tracker", "location")] = Location,
             [("media_player", "media")] = Media,
             [("update", "vehicle_state_software_update_status")] = Update,
+            [("sensor", "vehicle_state_odometer")] = Odometer,
+            [("sensor", "charge_state_usable_battery_level")] = UsableBattery,
+            [("binary_sensor", "charge_state_battery_heater_on")] = BatteryHeater,
+            [("sensor", "charge_state_charger_voltage")] = ChargerVolts,
+            [("sensor", "charge_state_charger_actual_current")] = ChargerAmps,
+            [("sensor", "charge_state_charge_rate")] = ChargeRate,
+            [("sensor", "charge_state_conn_charge_cable")] = CableType,
+            [("sensor", "charge_state_fast_charger_type")] = FastCharger,
+            [("binary_sensor", "charge_state_scheduled_charging_pending")] = ScheduledCharging,
+            [("binary_sensor", "climate_state_is_preconditioning")] = Preconditioning,
+            [("binary_sensor", "climate_state_cabin_overheat_protection_actively_cooling")] = OverheatCooling,
+            [("binary_sensor", "vehicle_state_dashcam_state")] = Dashcam,
+            [("binary_sensor", "vehicle_state_is_user_present")] = DriverPresent,
         };
+        foreach (var wheel in Wheels)
+        {
+            roles[("sensor", "vehicle_state_tpms_pressure_" + wheel)] = PressurePrefix + wheel;
+            roles[("binary_sensor", "vehicle_state_tpms_soft_warning_" + wheel)] = LowPrefix + wheel;
+        }
+
         foreach (var (id, _, key, autoKey) in HeaterKeys)
         {
             roles[("select", key)] = HeaterPrefix + id;
@@ -252,7 +293,8 @@ internal static class HomeAssistantCarMapper
             Media: media,
             Actions: actions,
             SoftwareVersion: Of(Update)?.Attribute("installed_version"),
-            Problem: null);
+            Problem: null,
+            Diagnostics: DiagnosticsOf(Of));
 
         var reachable = car.Entities.Any(e => snapshot.StateOf(e.EntityId) is { State: not "unavailable" });
         return new CarReport(state, entities, reachable ? CarPresence.Available : CarPresence.Unavailable);
@@ -401,6 +443,29 @@ internal static class HomeAssistantCarMapper
         };
     }
 
+    /// <summary>The readouts the car has turned on in Home Assistant; the rest are null.</summary>
+    private static CarDiagnostics DiagnosticsOf(Func<string, HaState?> of)
+    {
+        CarTyre Tyre(string wheel) => new(Psi(of(PressurePrefix + wheel)), Flag(of(LowPrefix + wheel)));
+        var update = of(Update);
+        return new CarDiagnostics(
+            new CarTyres(Tyre("fl"), Tyre("fr"), Tyre("rl"), Tyre("rr")),
+            OdometerMiles: Miles(of(Odometer)) is { } miles ? Math.Round(miles) : null,
+            UsableBatteryPercent: Number(of(UsableBattery)) is { } usable ? (int)Math.Round(usable) : null,
+            BatteryHeater: Flag(of(BatteryHeater)),
+            ChargerVolts: Number(of(ChargerVolts)) is { } volts ? Math.Round(volts) : null,
+            ChargerAmps: Number(of(ChargerAmps)) is { } amps ? Round(amps) : null,
+            ChargeRateMph: Miles(of(ChargeRate)),
+            ChargeCable: Named(of(CableType)),
+            FastCharger: Named(of(FastCharger)),
+            ScheduledCharging: Flag(of(ScheduledCharging)),
+            Preconditioning: Flag(of(Preconditioning)),
+            OverheatCooling: Flag(of(OverheatCooling)),
+            Dashcam: Flag(of(Dashcam)),
+            DriverPresent: Flag(of(DriverPresent)),
+            LatestVersion: update is { State: "on" } ? NonEmpty(update.Attribute("latest_version")) : null);
+    }
+
     // --- Helpers ---
 
     private static string? RoleFor(HaEntity entity) =>
@@ -463,8 +528,25 @@ internal static class HomeAssistantCarMapper
 
     private static string? NonEmpty(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 
+    /// <summary>A distance in miles, or a speed in mph: Home Assistant may give km or km/h.</summary>
     private static double? Miles(HaState? sensor) =>
-        Number(sensor) is { } value ? Math.Round(sensor!.Attribute("unit_of_measurement") == "km" ? value / KmPerMile : value, 1) : null;
+        Number(sensor) is { } value ? Math.Round(sensor!.Attribute("unit_of_measurement") is "km" or "km/h" ? value / KmPerMile : value, 1) : null;
+
+    /// <summary>A tyre pressure in psi: Tesla reports bar, and Home Assistant may show it in psi or kPa.</summary>
+    private static double? Psi(HaState? sensor) => Number(sensor) is { } value
+        ? Math.Round(sensor!.Attribute("unit_of_measurement") switch
+        {
+            "bar" => value * PsiPerBar,
+            "kPa" => value / KpaPerPsi,
+            _ => value,
+        }, 1)
+        : null;
+
+    private static bool? Flag(HaState? sensor) => sensor is { IsAvailable: true } ? sensor.State == "on" : null;
+
+    /// <summary>A name the car gives, such as a cable type; null for none, which the car calls <c>&lt;invalid&gt;</c>.</summary>
+    private static string? Named(HaState? sensor) =>
+        sensor is { IsAvailable: true } && NonEmpty(sensor.State) is { } name && !name.StartsWith('<') ? name : null;
 
     private static double? Degrees(HaState? sensor) =>
         Number(sensor) is { } value ? Round(sensor!.Attribute("unit_of_measurement") == "°C" ? Fahrenheit(value) : value) : null;

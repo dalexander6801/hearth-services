@@ -73,6 +73,48 @@ public class HomeAssistantCarMapperTests
     }
 
     [Fact]
+    public void Diagnostics_are_the_readouts_turned_on_in_home_assistant()
+    {
+        var diagnostics = Car().State.Diagnostics;
+
+        // Pressures come in bar; the rear right sensor is turned off, and only two tyres have a warning sensor on.
+        diagnostics.Tyres.ShouldBe(new CarTyres(new CarTyre(42.1, false), new CarTyre(41.7, null), new CarTyre(34.8, true), CarTyre.Unknown));
+        diagnostics.OdometerMiles.ShouldBe(18342);
+        diagnostics.UsableBatteryPercent.ShouldBe(63);
+        diagnostics.BatteryHeater.ShouldBe(false);
+        diagnostics.ChargerVolts.ShouldBe(240);
+        diagnostics.ChargerAmps.ShouldBe(31.8);
+        diagnostics.ChargeRateMph.ShouldBe(28.4);
+        diagnostics.ChargeCable.ShouldBe("SAE");
+        diagnostics.FastCharger.ShouldBeNull();
+        diagnostics.ScheduledCharging.ShouldBeNull();
+        diagnostics.Preconditioning.ShouldBeNull();
+        diagnostics.OverheatCooling.ShouldBeNull();
+        diagnostics.Dashcam.ShouldBe(true);
+        diagnostics.DriverPresent.ShouldBe(false);
+        diagnostics.LatestVersion.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Diagnostics_in_other_units_and_a_waiting_update()
+    {
+        var home = With(Garage(), "sensor.model_3_tire_pressure_front_left", "290", ("unit_of_measurement", "kPa"));
+        home = With(home, "sensor.model_3_tire_pressure_front_right", "42", ("unit_of_measurement", "psi"));
+        home = With(home, "sensor.model_3_odometer", "29519.2", ("unit_of_measurement", "km"));
+        home = With(home, "sensor.model_3_charge_rate", "45.7", ("unit_of_measurement", "km/h"));
+        home = With(home, "update.model_3_update", "on", ("latest_version", "2026.48.2"));
+
+        var diagnostics = Car(home).State.Diagnostics;
+
+        diagnostics.Tyres.FrontLeft.Psi.ShouldBe(42.1);
+        diagnostics.Tyres.FrontRight.Psi.ShouldBe(42);
+        diagnostics.OdometerMiles.ShouldBe(18342);
+        diagnostics.ChargeRateMph.ShouldBe(28.4);
+        diagnostics.LatestVersion.ShouldBe("2026.48.2");
+        Car(With(Garage(), "sensor.model_3_odometer", "unavailable")).State.Diagnostics.OdometerMiles.ShouldBeNull();
+    }
+
+    [Fact]
     public void Heaters_are_the_enabled_ones_in_order_with_their_auto_switches()
     {
         Car().State.Heaters.ShouldBe(

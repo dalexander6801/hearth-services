@@ -47,8 +47,24 @@ public sealed class SimulatedCar(StateStore store, IntegrationRegistry integrati
         Location: "Home",
         Media: new CarMedia(false, null, null, "Radio", 30),
         Actions: [CarAction.Wake, CarAction.FlashLights, CarAction.Honk, CarAction.Boombox, CarAction.Homelink, CarAction.KeylessDriving, CarAction.UnlockChargeCable, CarAction.NextTrack, CarAction.PreviousTrack],
-        SoftwareVersion: null,
-        Problem: null);
+        SoftwareVersion: "2026.44.1",
+        Problem: null,
+        Diagnostics: new CarDiagnostics(
+            new CarTyres(new CarTyre(42, false), new CarTyre(42, false), new CarTyre(41, false), new CarTyre(42, false)),
+            OdometerMiles: 18_342,
+            UsableBatteryPercent: 75,
+            BatteryHeater: false,
+            ChargerVolts: 2,
+            ChargerAmps: 0,
+            ChargeRateMph: 0,
+            ChargeCable: "SAE",
+            FastCharger: null,
+            ScheduledCharging: true,
+            Preconditioning: false,
+            OverheatCooling: false,
+            Dashcam: false,
+            DriverPresent: false,
+            LatestVersion: null));
 
     public Task StartAsync(CancellationToken cancellationToken)
     {

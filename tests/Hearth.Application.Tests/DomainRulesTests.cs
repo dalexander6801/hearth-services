@@ -59,7 +59,7 @@ public class DomainRulesTests
         again.ShouldBe(car);
 
         // Every property, changed on its own, makes it a different car.
-        var other = CarState.None with { Present = false, Name = "Other", Awake = true, Locked = true, BatteryPercent = 1, RangeMiles = 1, Charging = CarCharging.Complete, PluggedIn = false, ChargerKw = 1, EnergyAddedKwh = 1, FullAt = DateTimeOffset.UnixEpoch, ChargeLimit = 99, ChargeAmps = 1, ChargeAmpsMax = 1, ClimateOn = true, Keeper = CarKeeper.Camp, TargetF = 60, InsideF = 1, OutsideF = 1, Defrost = true, Heaters = [], Sentry = true, FrunkOpen = true, TrunkOpen = null, ChargePortOpen = false, WindowsOpen = true, Open = [], Location = "Away", Media = null, Actions = [], SoftwareVersion = "1", Problem = "No" };
+        var other = CarState.None with { Present = false, Name = "Other", Awake = true, Locked = true, BatteryPercent = 1, RangeMiles = 1, Charging = CarCharging.Complete, PluggedIn = false, ChargerKw = 1, EnergyAddedKwh = 1, FullAt = DateTimeOffset.UnixEpoch, ChargeLimit = 99, ChargeAmps = 1, ChargeAmpsMax = 1, ClimateOn = true, Keeper = CarKeeper.Camp, TargetF = 60, InsideF = 1, OutsideF = 1, Defrost = true, Heaters = [], Sentry = true, FrunkOpen = true, TrunkOpen = null, ChargePortOpen = false, WindowsOpen = true, Open = [], Location = "Away", Media = null, Actions = [], SoftwareVersion = "1", Problem = "No", Diagnostics = CarDiagnostics.None with { OdometerMiles = 1 } };
         foreach (var property in typeof(CarState).GetProperties().Where(p => p.CanWrite))
         {
             var changed = car with { };
