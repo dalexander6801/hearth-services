@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using Hearth.Application;
 using Hearth.Domain;
@@ -129,7 +130,7 @@ public class HealthTests
     {
         var days = HomeAssistantHealthMapper.DailyValues(HomeAssistantMapperTests.Fixture("health-history.json"), Prefix, Home);
 
-        var week = HomeAssistantHealthMapper.Week(days, Today, Home, Reading());
+        var week = HomeAssistantHealthMapper.Week(days, ImmutableDictionary<(string, DateOnly), double>.Empty, Today, Home, Reading());
 
         week.Select(day => day.Date).ShouldBe([.. Enumerable.Range(0, 7).Select(day => new DateOnly(2026, 11, 29).AddDays(day))]);
         // 11 pm on the 2nd and ten past midnight on the 3rd fall on their own days; "unavailable" is skipped.

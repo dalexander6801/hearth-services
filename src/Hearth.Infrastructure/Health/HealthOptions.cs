@@ -15,6 +15,12 @@ public sealed class HealthPersonOptions
 
     /// <summary>From <c>deploy/strava-auth.ps1</c>, signed in as this person. Empty: no Strava for this person.</summary>
     public string? StravaRefreshToken { get; set; }
+
+    /// <summary>
+    /// From <c>deploy/health-feed-key.ps1</c>: the key their phone's Health Auto Export sends with Apple Health by the day
+    /// (<c>POST /api/health/feed</c>), which fills in their week. Empty: their week comes from Home Assistant's history only.
+    /// </summary>
+    public string? FeedKey { get; set; }
 }
 
 public sealed class HealthOptions
@@ -33,6 +39,13 @@ public sealed class HealthOptions
     internal bool AnyAppleHealth => Named.Any(entry => HasAppleHealth(entry.Person));
 
     internal bool AnyStrava => Named.Any(entry => HasStrava(entry.Person));
+
+    /// <summary>Where the days each phone posts are kept. Defaults to a file in the user's local application data.</summary>
+    public string? FeedFile { get; set; }
+
+    internal string FeedFilePath => string.IsNullOrWhiteSpace(FeedFile)
+        ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Hearth", "health-days.json")
+        : FeedFile;
 
     internal static bool HasAppleHealth(HealthPersonOptions person) => !string.IsNullOrWhiteSpace(person.AppleHealth);
 

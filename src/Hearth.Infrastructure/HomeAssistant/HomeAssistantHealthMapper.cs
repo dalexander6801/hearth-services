@@ -126,6 +126,20 @@ internal static class HomeAssistantHealthMapper
     internal static readonly ImmutableArray<string> WeekMetrics =
         [Steps, Exercise, ActiveEnergy, StandHours, SleepTotal, RestingHeartRate, Variability, DietaryEnergy, Weight];
 
+    /// <summary>The unit each of <see cref="WeekMetrics"/> is kept in for the week.</summary>
+    internal static readonly ImmutableDictionary<string, string> WeekUnits = new Dictionary<string, string>
+    {
+        [Steps] = "count",
+        [Exercise] = "min",
+        [ActiveEnergy] = "kcal",
+        [StandHours] = "count",
+        [SleepTotal] = "hr",
+        [RestingHeartRate] = "count/min",
+        [Variability] = "ms",
+        [DietaryEnergy] = "kcal",
+        [Weight] = "lb",
+    }.ToImmutableDictionary(StringComparer.Ordinal);
+
     /// <summary>Every metric with a place of its own; anything else the phone sends goes under Other.</summary>
     private static readonly ImmutableHashSet<string> Placed =
     [
@@ -296,27 +310,38 @@ internal static class HomeAssistantHealthMapper
         return days.ToImmutableDictionary(entry => entry.Key, entry => entry.Value.Value);
     }
 
-    /// <summary>The seven days to <paramref name="today"/>, oldest first; today takes what the phone last sent today, which the history may not have yet.</summary>
+    /// <summary>
+    /// The seven days to <paramref name="today"/>, oldest first. Today takes what the phone last sent Home Assistant
+    /// today, which the history may not have yet. Any other day takes the phone's own figure for it from
+    /// <paramref name="dated"/> (in <see cref="WeekUnits"/>) when it posted one, since Home Assistant's history only
+    /// knows when a reading arrived; otherwise the history's.
+    /// </summary>
     public static IReadOnlyList<HealthDay> Week(
         IReadOnlyDictionary<(string Metric, DateOnly Date), double> days,
+        IReadOnlyDictionary<(string Metric, DateOnly Date), double> dated,
         DateOnly today,
         TimeZoneInfo zone,
         AppleHealthReading live)
     {
         ArgumentNullException.ThrowIfNull(days);
+        ArgumentNullException.ThrowIfNull(dated);
         ArgumentNullException.ThrowIfNull(live);
         return [.. Enumerable.Range(0, 7).Select(offset => today.AddDays(offset - 6)).Select(date =>
         {
             double? Of(string metric, string unit)
             {
                 var state = live.States.GetValueOrDefault(metric);
-                var sent = days.TryGetValue((metric, date), out var value) ? value : (double?)null;
                 if (date == today && state is not null && LocalDate(state.LastUpdated, zone) == today && Number(state) is { } now)
                 {
-                    sent = now;
+                    return Convert(now, Unit(state), unit);
                 }
 
-                return Convert(sent, state is null ? null : Unit(state), unit);
+                if (dated.TryGetValue((metric, date), out var posted))
+                {
+                    return posted;
+                }
+
+                return Convert(days.TryGetValue((metric, date), out var value) ? value : null, state is null ? null : Unit(state), unit);
             }
 
             return new HealthDay(

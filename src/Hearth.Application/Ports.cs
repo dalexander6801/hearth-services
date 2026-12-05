@@ -182,3 +182,25 @@ public static class DoorSnapshot
     /// <summary>The snapshot's address for the panel; <paramref name="version"/> changes when the picture does, so the browser fetches it again.</summary>
     public static string Url(string version) => $"{Path}?v={Uri.EscapeDataString(version)}";
 }
+
+/// <summary>What became of a post to <see cref="IHealthFeed"/>.</summary>
+public enum HealthFeedResult
+{
+    /// <summary>Kept; the person's week shows it.</summary>
+    Saved,
+
+    /// <summary>The key is nobody's.</summary>
+    UnknownKey,
+
+    /// <summary>Not Health Auto Export's JSON.</summary>
+    NotUnderstood,
+}
+
+/// <summary>
+/// Apple Health by the day, as each phone's Health Auto Export app posts it (a "REST API" automation) with its
+/// person's key. Unlike Home Assistant, which only knows when a reading arrived, these say which day each is for.
+/// </summary>
+public interface IHealthFeed
+{
+    Task<HealthFeedResult> ReceiveAsync(string key, System.Text.Json.JsonElement payload, CancellationToken cancellationToken);
+}

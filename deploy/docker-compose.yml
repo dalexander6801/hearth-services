@@ -30,6 +30,7 @@ services:
       ASPNETCORE_URLS: http://127.0.0.1:5210
       Spotify__TokenFile: /data/spotify-token.json
       Strava__TokenFile: /data/strava-tokens.json
+      Health__FeedFile: /data/health-days.json
       Bluetooth__Enabled: "true"
       # Which speaker to reconnect after a restart (addresses only).
       Bluetooth__StateFile: /data/bluetooth.json
@@ -43,6 +44,8 @@ services:
     mem_limit: 512m
     logging: *logging
 
+  # nginx: the panel on localhost:8080, and on the LAN, port 8091, only the phones' Apple Health posts
+  # (POST /api/health/feed, each with its person's key).
   ui:
     build: ../../hearth-ui
     restart: unless-stopped

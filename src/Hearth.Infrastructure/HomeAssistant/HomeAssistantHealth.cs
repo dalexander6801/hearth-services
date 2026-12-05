@@ -12,11 +12,13 @@ namespace Hearth.Infrastructure.HomeAssistant;
 
 /// <summary>
 /// Each person's Apple Health, as their phone's Health Auto Export app sends it into Home Assistant. Today follows
-/// every change Home Assistant reports; the week behind it comes from Home Assistant's history, read every quarter hour.
+/// every change Home Assistant reports; the week behind it comes from the days the phone posts itself (<see cref="HealthFeed"/>),
+/// and from Home Assistant's history, read every quarter hour, for days it hasn't posted.
 /// It reads every reading the phone sends, so the person's page shows all that they track.
 /// </summary>
 public sealed partial class HomeAssistantHealth(
     HomeAssistantConnection homeAssistant,
+    HealthFeed feed,
     StateStore store,
     IntegrationRegistry integrations,
     HomeClock clock,
@@ -43,6 +45,7 @@ public sealed partial class HomeAssistantHealth(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         homeAssistant.Changed += OnChanged;
+        feed.Changed += OnChanged;
         try
         {
             Refresh();
@@ -70,6 +73,7 @@ public sealed partial class HomeAssistantHealth(
         finally
         {
             homeAssistant.Changed -= OnChanged;
+            feed.Changed -= OnChanged;
         }
     }
 
@@ -142,7 +146,7 @@ public sealed partial class HomeAssistantHealth(
             {
                 var reading = HomeAssistantHealthMapper.Read(view.Snapshot, prefix, today, clock.Zone);
                 var highs = _highs.GetValueOrDefault(id) ?? ImmutableDictionary<(string Metric, DateOnly Date), double>.Empty;
-                var week = HomeAssistantHealthMapper.Week(highs, today, clock.Zone, reading);
+                var week = HomeAssistantHealthMapper.Week(highs, feed.Days(id), today, clock.Zone, reading);
                 if (!reading.Found)
                 {
                     silent.Add(name);

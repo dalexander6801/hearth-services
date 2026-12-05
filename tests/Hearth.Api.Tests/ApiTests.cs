@@ -465,6 +465,58 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         (await response.Content.ReadAsByteArrayAsync(Ct)).ShouldBe(jpeg);
     }
 
+    [Fact]
+    public async Task The_health_feed_keeps_a_post_only_with_a_persons_key()
+    {
+        var feed = new KeyedFeed("made-up-key");
+        await using var factory = app.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services => services.AddSingleton<IHealthFeed>(feed)));
+        var client = factory.CreateClient();
+        // A month of every metric is far past the 16 KB a command may be.
+        var padding = new string('x', 64 * 1024);
+        var body = """{"data": {"metrics": [], "note": "PADDING"}}""".Replace("PADDING", padding, StringComparison.Ordinal);
+
+        async Task<HttpStatusCode> Post(string? key, string json)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/health/feed") { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
+            if (key is not null)
+            {
+                request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", key);
+            }
+
+            using var response = await client.SendAsync(request, Ct);
+            return response.StatusCode;
+        }
+
+        (await Post(null, body)).ShouldBe(HttpStatusCode.Unauthorized);
+        (await Post("someone-elses-key", body)).ShouldBe(HttpStatusCode.Unauthorized);
+        (await Post("made-up-key", "not json")).ShouldBe(HttpStatusCode.BadRequest);
+        (await Post("made-up-key", """{"steps": 1}""")).ShouldBe(HttpStatusCode.BadRequest);
+        (await Post("made-up-key", body)).ShouldBe(HttpStatusCode.NoContent);
+        feed.Kept.ShouldBe(1);
+    }
+
+    private sealed class KeyedFeed(string key) : IHealthFeed
+    {
+        public int Kept { get; private set; }
+
+        public Task<HealthFeedResult> ReceiveAsync(string sent, JsonElement payload, CancellationToken cancellationToken)
+        {
+            if (sent != key)
+            {
+                return Task.FromResult(HealthFeedResult.UnknownKey);
+            }
+
+            if (!payload.TryGetProperty("data", out _))
+            {
+                return Task.FromResult(HealthFeedResult.NotUnderstood);
+            }
+
+            Kept++;
+            return Task.FromResult(HealthFeedResult.Saved);
+        }
+    }
+
     private sealed class StillCamera(CameraImage image) : IDoorCamera
     {
         public Task<CameraImage?> SnapshotAsync(CancellationToken cancellationToken) => Task.FromResult<CameraImage?>(image);

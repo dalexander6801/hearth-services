@@ -1,3 +1,4 @@
+using Hearth.Application;
 using Microsoft.Extensions.Primitives;
 
 namespace Hearth.Api;
@@ -15,6 +16,12 @@ public static partial class RequestGuard
 
     /// <summary>Every request body is a small JSON command; this leaves plenty of room.</summary>
     public const long MaxBodyBytes = 16 * 1024;
+
+    /// <summary>Where each phone posts its Apple Health by the day (<see cref="IHealthFeed"/>).</summary>
+    public const string HealthFeedPath = "/api/health/feed";
+
+    /// <summary>A post of every metric for a month is a few hundred kilobytes; the week's metrics alone, a few.</summary>
+    public const long HealthFeedMaxBytes = 2 * 1024 * 1024;
 
     public static IApplicationBuilder UseRequestGuard(this WebApplication app)
     {
@@ -35,7 +42,7 @@ public static partial class RequestGuard
             }
 
             // Kestrel enforces its own limit while the body streams in; this answers early, and in tests.
-            if (request.ContentLength > MaxBodyBytes)
+            if (request.ContentLength > (request.Path.Equals(HealthFeedPath, StringComparison.OrdinalIgnoreCase) ? HealthFeedMaxBytes : MaxBodyBytes))
             {
                 context.Response.StatusCode = StatusCodes.Status413PayloadTooLarge;
                 return;

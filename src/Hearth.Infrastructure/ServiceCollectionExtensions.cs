@@ -146,6 +146,10 @@ public static class ServiceCollectionExtensions
         // Health: the people come from the settings. Apple Health arrives through Home Assistant, workouts from
         // Strava; a source that isn't set up leaves its part of the page empty. With nobody set, two made-up people.
         var health = configuration.GetSection(HealthOptions.Section).Get<HealthOptions>() ?? new HealthOptions();
+
+        // Apple Health by the day, posted by each phone; it answers "unknown key" to everyone when nobody has one.
+        services.AddSingleton<HealthFeed>();
+        services.AddSingleton<IHealthFeed>(provider => provider.GetRequiredService<HealthFeed>());
         if (health.IsConfigured)
         {
             // First, so the people are there before either source fills them in.

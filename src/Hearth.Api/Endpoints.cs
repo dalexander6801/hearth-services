@@ -1,6 +1,8 @@
+using System.Text.Json;
 using Hearth.Application;
 using Hearth.Domain;
 using Hearth.Infrastructure.Traffic;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.Extensions.Options;
 
 namespace Hearth.Api;
@@ -281,6 +283,42 @@ public static class Endpoints
             context.Response.Headers.CacheControl = "private, max-age=60";
             context.Response.Headers.XContentTypeOptions = "nosniff";
             return Results.File(image.Content, image.ContentType);
+        });
+
+        // Apple Health by the day from each phone's Health Auto Export, with its person's key as a bearer token. The
+        // only route nginx lets in from the LAN (port 8091), so it answers nothing but whether the post was kept.
+        app.MapPost(RequestGuard.HealthFeedPath, async (HttpContext context, IHealthFeed feed, CancellationToken ct) =>
+        {
+            if (context.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit)
+            {
+                limit.MaxRequestBodySize = RequestGuard.HealthFeedMaxBytes;
+            }
+
+            var authorization = context.Request.Headers.Authorization.ToString();
+            if (!authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) || authorization[7..].Trim() is not { Length: > 0 } key)
+            {
+                return Results.Unauthorized();
+            }
+
+            JsonDocument payload;
+            try
+            {
+                payload = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: ct);
+            }
+            catch (JsonException)
+            {
+                return Results.Problem("Send Health Auto Export's JSON.", statusCode: StatusCodes.Status400BadRequest);
+            }
+
+            using (payload)
+            {
+                return await feed.ReceiveAsync(key, payload.RootElement, ct) switch
+                {
+                    HealthFeedResult.Saved => Results.NoContent(),
+                    HealthFeedResult.UnknownKey => Results.Unauthorized(),
+                    _ => Results.Problem("Send Health Auto Export's JSON, with the time grouping set to days.", statusCode: StatusCodes.Status400BadRequest),
+                };
+            }
         });
 
         app.MapGet("/healthz", () => Results.Ok());
