@@ -73,7 +73,9 @@ public sealed class HealthFeedTests : IDisposable
     [InlineData("[]")]
     [InlineData("""{"metrics": []}""")]
     [InlineData("""{"data": []}""")]
-    public void Anything_but_health_auto_exports_json_is_not_understood(string json) =>
+    // Samples, not summed up by the day: the last of the day's step counts is not its total.
+    [InlineData("""{"data": {"metrics": [{"name": "step_count", "units": "count", "data": [{"qty": 40, "date": "2026-12-05 09:01:00 -0500"}, {"qty": 25, "date": "2026-12-05 09:02:00 -0500"}]}]}}""")]
+    public void Anything_but_health_auto_exports_json_by_the_day_is_not_understood(string json) =>
         HealthAutoExportMapper.Days(Json(json)).ShouldBeNull();
 
     [Fact]

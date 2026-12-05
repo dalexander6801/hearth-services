@@ -16,7 +16,11 @@ internal static class HealthAutoExportMapper
     /// <summary>Health Auto Export's name for sleep, which comes as one metric with its stages as fields.</summary>
     private const string Sleep = "sleep_analysis";
 
-    /// <summary>Each day's figure for each week metric in <paramref name="payload"/>; null when it isn't Health Auto Export's JSON.</summary>
+    /// <summary>
+    /// Each day's figure for each week metric in <paramref name="payload"/>; null when it isn't Health Auto Export's
+    /// JSON, or isn't summed up by the day: a metric with two rows for one day is a list of samples, and its last
+    /// sample is not the day's figure.
+    /// </summary>
     public static ImmutableDictionary<(string Metric, DateOnly Date), double>? Days(JsonElement payload)
     {
         if (payload.ValueKind != JsonValueKind.Object
@@ -48,11 +52,17 @@ internal static class HealthAutoExportMapper
             }
 
             var unit = Text(entry, "units");
+            var seen = new HashSet<DateOnly>();
             foreach (var row in rows.EnumerateArray())
             {
                 if (row.ValueKind != JsonValueKind.Object || Date(Text(row, "date")) is not { } date)
                 {
                     continue;
+                }
+
+                if (!seen.Add(date))
+                {
+                    return null;
                 }
 
                 var value = name == Sleep
