@@ -26,15 +26,20 @@ $ErrorActionPreference = 'Stop'
 $servicesRepo = Resolve-Path (Join-Path $PSScriptRoot '..')
 $uiRepo = Resolve-Path $UiRepo
 $target = if ($User) { "$User@$PiHost" } else { $PiHost }
+# scp and ssh wait forever on a connection that has gone dead, and a copy over the Pi's Wi-Fi can
+# stall that way (with its cable plugged in too, the Pi answers over the cable). These end a dead
+# connection within a minute, so the deploy fails instead of hanging. A long, quiet build is fine:
+# the Pi still answers the keepalives.
+$sshOptions = @('-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=4')
 
 function Send-Repo([string] $repo, [string] $name) {
     Write-Host "Sending $name..."
     $archive = Join-Path ([IO.Path]::GetTempPath()) "$name.tar"
     git -C $repo archive --format=tar -o $archive HEAD
     if ($LASTEXITCODE -ne 0) { throw "git archive failed for $name" }
-    scp -q $archive "${target}:/tmp/$name.tar"
+    scp -q @sshOptions $archive "${target}:/tmp/$name.tar"
     if ($LASTEXITCODE -ne 0) { throw "scp failed for $name" }
-    ssh $target "rm -rf /opt/hearth/$name && mkdir -p /opt/hearth/$name && tar -xf /tmp/$name.tar -C /opt/hearth/$name && rm /tmp/$name.tar"
+    ssh @sshOptions $target "rm -rf /opt/hearth/$name && mkdir -p /opt/hearth/$name && tar -xf /tmp/$name.tar -C /opt/hearth/$name && rm /tmp/$name.tar"
     if ($LASTEXITCODE -ne 0) { throw "unpack failed for $name" }
     Remove-Item $archive
 }
@@ -46,7 +51,7 @@ Write-Host 'Building and restarting on the Pi (the first build takes several min
 # --pull fetches the current base images (dotnet/sdk, dotnet/aspnet, node, nginx) on every build, so
 # their security fixes reach the Pi; without it Docker keeps reusing the copies it cached first.
 # Each build leaves the previous images behind untagged; prune them so the SD card doesn't fill.
-ssh $target 'cd /opt/hearth/hearth-services/deploy && docker compose build --pull && docker compose up -d && docker image prune -f >/dev/null && sudo systemctl restart hearth-kiosk'
+ssh @sshOptions $target 'cd /opt/hearth/hearth-services/deploy && docker compose build --pull && docker compose up -d && docker image prune -f >/dev/null && sudo systemctl restart hearth-kiosk'
 if ($LASTEXITCODE -ne 0) { throw 'remote build or restart failed' }
 
 Write-Host 'Deployed.'
