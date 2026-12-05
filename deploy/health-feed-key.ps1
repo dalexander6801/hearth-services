@@ -24,7 +24,9 @@ $ErrorActionPreference = 'Stop'
 # 26 letters and digits without look-alikes (no 0, 1, l, o): easy to type on a phone, about 130 bits.
 $alphabet = 'abcdefghijkmnpqrstuvwxyz23456789'
 $bytes = [byte[]]::new(26)
-[Security.Cryptography.RandomNumberGenerator]::Fill($bytes)
+# Create().GetBytes, not Fill: Windows PowerShell 5.1 runs on .NET Framework, which has no Fill.
+$random = [Security.Cryptography.RandomNumberGenerator]::Create()
+try { $random.GetBytes($bytes) } finally { $random.Dispose() }
 $key = -join ($bytes | ForEach-Object { $alphabet[$_ % $alphabet.Length] })
 
 $name = "Health:People:${Person}:FeedKey"
