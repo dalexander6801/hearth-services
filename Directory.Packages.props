@@ -7,6 +7,7 @@
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.15" />
 
     <!-- Infrastructure -->
+    <PackageVersion Include="Ical.Net" Version="5.2.4" />
     <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
 
     <!-- API -->

@@ -23,6 +23,7 @@ public sealed class HearthApp : WebApplicationFactory<Program>
         builder.UseEnvironment("Testing");
         builder.UseSetting("Weather:Provider", "simulated");
         builder.UseSetting("News:Provider", "simulated");
+        builder.UseSetting("Calendar:Provider", "simulated");
         builder.UseSetting("Commute:AlwaysActive", "true");
 
         // A PC with real settings in its environment (Hue__AppKey and so on) would otherwise start

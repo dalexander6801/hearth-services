@@ -30,6 +30,31 @@ public class DomainRulesTests
         after.CurrentF.ShouldBe(68);
     }
 
+    private static CalendarEvent Event(string calendar, string title, int day, int hour, bool allDay = false) =>
+        new($"{calendar}:{title}:{day}", title, new DateTimeOffset(2026, 12, day, hour, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, day, hour + 1, 0, 0, TimeSpan.Zero), allDay, null, calendar);
+
+    [Fact]
+    public void Several_calendars_merge_into_one_list_by_start()
+    {
+        var merged = CalendarState.Merge([Event("cal1", "Dentist", 5, 15), Event("cal2", "Standup", 5, 14), Event("cal1", "Bins", 6, 5, allDay: true), Event("cal2", "Review", 6, 5)]);
+
+        merged.Select(e => e.Title).ShouldBe(["Standup", "Dentist", "Bins", "Review"]);
+    }
+
+    [Fact]
+    public void An_event_on_two_calendars_is_shown_once_on_the_first()
+    {
+        var merged = CalendarState.Merge([Event("cal1", "Parents evening", 7, 18), Event("cal2", " parents EVENING", 7, 18), Event("cal2", "Parents evening", 8, 18)]);
+
+        merged.Select(e => (e.CalendarId, e.Start.Day)).ShouldBe([("cal1", 7), ("cal2", 8)]);
+    }
+
+    [Fact]
+    public void Merged_calendars_keep_at_most_the_maximum()
+    {
+        CalendarState.Merge(Enumerable.Range(0, 300).Select(i => Event("cal1", $"Event {i}", 1 + (i % 28), i % 20))).Count.ShouldBe(CalendarState.MaxEvents);
+    }
+
     private static NewsItem Story(string id, string title, int? hour) =>
         new(id, title, "Example", null, hour is { } h ? new DateTimeOffset(2026, 12, 4, h, 0, 0, TimeSpan.Zero) : null, null);
 

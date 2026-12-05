@@ -30,7 +30,7 @@ public sealed record HomeState(
         new BluetoothState(false, false, []),
         new WeatherState(new WeatherNow(0, "", 0), [], [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, ""),
         new CommuteState(false, [], null, DateTimeOffset.UnixEpoch),
-        new CalendarState([]),
+        new CalendarState([], []),
         new NewsState([], DateTimeOffset.UnixEpoch),
         new ClimateState(0, 0, ClimateMode.Off, ClimateAction.Idle),
         new DoorState(null, null, null),
@@ -309,9 +309,39 @@ public sealed record MapInfo(bool Available, LatLon Center);
 
 // Calendar
 
-public sealed record CalendarEvent(string Id, string Title, DateTimeOffset Start, DateTimeOffset End, bool AllDay, string? Note);
+/// <param name="Id">Unique for each occurrence: a weekly event has a different id every week.</param>
+/// <param name="AllDay">Start is midnight at the home and End the midnight after the last day.</param>
+/// <param name="Note">Where it is, or a short note; null when there is none.</param>
+/// <param name="CalendarId">Which of <see cref="CalendarState.Calendars"/> it is on.</param>
+public sealed record CalendarEvent(string Id, string Title, DateTimeOffset Start, DateTimeOffset End, bool AllDay, string? Note, string CalendarId);
 
-public sealed record CalendarState(IReadOnlyList<CalendarEvent> Events);
+/// <param name="Id">Stable while the settings keep the calendars in the same order.</param>
+/// <param name="Name">As configured, such as "Family" or "Work".</param>
+public sealed record CalendarInfo(string Id, string Name);
+
+/// <param name="Events">Everything from the start of today for about a week, in order of start.</param>
+/// <param name="Calendars">Every calendar the events come from, in the configured order.</param>
+public sealed record CalendarState(IReadOnlyList<CalendarEvent> Events, IReadOnlyList<CalendarInfo> Calendars)
+{
+    /// <summary>How many events the panel keeps, across every calendar.</summary>
+    public const int MaxEvents = 200;
+
+    /// <summary>
+    /// The events of several calendars as one list: in order of start (all-day events first on
+    /// their day), each event once (the same title, start and end on two calendars is one event,
+    /// kept on the first calendar), at most <see cref="MaxEvents"/>.
+    /// </summary>
+    public static IReadOnlyList<CalendarEvent> Merge(IEnumerable<CalendarEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        var seen = new HashSet<(string, DateTimeOffset, DateTimeOffset)>();
+        return [.. events
+            .Where(e => seen.Add((e.Title.Trim().ToUpperInvariant(), e.Start, e.End)))
+            .OrderBy(e => e.Start)
+            .ThenByDescending(e => e.AllDay)
+            .Take(MaxEvents)];
+    }
+}
 
 // News: headlines from the configured RSS and Atom feeds. No links: the panel is a kiosk, and
 // tapping a headline must not take it off the panel.

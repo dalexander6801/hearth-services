@@ -3,6 +3,7 @@ using Hearth.Domain;
 using Hearth.Infrastructure.HomeAssistant;
 using Hearth.Infrastructure.Hue;
 using Hearth.Infrastructure.Nest;
+using Hearth.Infrastructure.Calendars;
 using Hearth.Infrastructure.News;
 using Hearth.Infrastructure.Simulated;
 using Hearth.Infrastructure.Spotify;
@@ -255,6 +256,44 @@ public class RegistrationTests
 
         provider.GetRequiredService<IOptions<WeatherOptions>>().Value.Provider.ShouldBe("openMeteo");
         HostedServiceTypes([]).ShouldContain(typeof(OpenMeteoWeather));
+    }
+
+    [Fact]
+    public void Without_calendars_the_calendar_is_simulated()
+    {
+        var hosted = HostedServiceTypes([]);
+
+        hosted.ShouldContain(typeof(SimulatedHousehold));
+        hosted.ShouldNotContain(typeof(IcsCalendar));
+    }
+
+    [Fact]
+    public void With_calendar_addresses_the_calendar_is_read_from_them()
+    {
+        var hosted = HostedServiceTypes(new()
+        {
+            ["Calendar:Calendars:0:Name"] = "Family",
+            ["Calendar:Calendars:0:Url"] = "https://calendar.example.com/family.ics",
+            ["Calendar:Calendars:1:Name"] = "Work",
+            ["Calendar:Calendars:1:Url"] = "webcal://calendar.example.com/work.ics",
+        });
+
+        hosted.ShouldContain(typeof(IcsCalendar));
+        hosted.ShouldNotContain(typeof(SimulatedHousehold));
+    }
+
+    [Fact]
+    public void Calendar_switched_off_stays_simulated_with_addresses_set()
+    {
+        var hosted = HostedServiceTypes(new()
+        {
+            ["Calendar:Provider"] = "simulated",
+            ["Calendar:Calendars:0:Name"] = "Family",
+            ["Calendar:Calendars:0:Url"] = "https://calendar.example.com/family.ics",
+        });
+
+        hosted.ShouldContain(typeof(SimulatedHousehold));
+        hosted.ShouldNotContain(typeof(IcsCalendar));
     }
 
     [Fact]

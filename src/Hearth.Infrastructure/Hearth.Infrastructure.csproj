@@ -3,6 +3,7 @@
     <ProjectReference Include="..\Hearth.Application\Hearth.Application.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <PackageReference Include="Ical.Net" />
     <PackageReference Include="Tmds.DBus.Protocol" />
   </ItemGroup>
   <ItemGroup>

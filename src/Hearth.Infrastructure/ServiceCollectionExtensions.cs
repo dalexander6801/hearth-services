@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using Hearth.Application;
 using Hearth.Infrastructure.Bluetooth;
+using Hearth.Infrastructure.Calendars;
 using Hearth.Infrastructure.HomeAssistant;
 using Hearth.Infrastructure.Hue;
 using Hearth.Infrastructure.Nest;
@@ -33,6 +34,7 @@ public static class ServiceCollectionExtensions
         services.Configure<BluetoothOptions>(configuration.GetSection(BluetoothOptions.Section));
         services.Configure<HomeAssistantOptions>(configuration.GetSection(HomeAssistantOptions.Section));
         services.Configure<NewsOptions>(configuration.GetSection(NewsOptions.Section));
+        services.Configure<CalendarOptions>(configuration.GetSection(CalendarOptions.Section));
 
         var hue = configuration.GetSection(HueOptions.Section).Get<HueOptions>() ?? new HueOptions();
         if (hue.IsConfigured)
@@ -111,7 +113,16 @@ public static class ServiceCollectionExtensions
             services.AddProvider<IClimateProvider, SimulatedClimate>();
         }
 
-        services.AddHostedService<SimulatedHousehold>();
+        var calendar = configuration.GetSection(CalendarOptions.Section).Get<CalendarOptions>() ?? new CalendarOptions();
+        if (calendar.IsConfigured)
+        {
+            services.AddHttpClient(IcsCalendar.HttpClientName, IcsCalendar.ConfigureClient);
+            services.AddHostedService<IcsCalendar>();
+        }
+        else
+        {
+            services.AddHostedService<SimulatedHousehold>();
+        }
 
         var news = configuration.GetSection(NewsOptions.Section).Get<NewsOptions>() ?? new NewsOptions();
         if (news.IsConfigured)

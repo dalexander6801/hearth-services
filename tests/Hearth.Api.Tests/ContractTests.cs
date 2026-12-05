@@ -144,7 +144,8 @@ public sealed class ContractTests(HearthApp app) : IClassFixture<HearthApp>
         "commute.leaveBy", "commute.updatedAt",
 
         "calendar", "calendar.events",
-        "calendar.events[].id", "calendar.events[].title", "calendar.events[].start", "calendar.events[].end", "calendar.events[].allDay", "calendar.events[].note",
+        "calendar.events[].id", "calendar.events[].title", "calendar.events[].start", "calendar.events[].end", "calendar.events[].allDay", "calendar.events[].note", "calendar.events[].calendarId",
+        "calendar.calendars", "calendar.calendars[].id", "calendar.calendars[].name",
 
         "news", "news.items",
         "news.items[].id", "news.items[].title", "news.items[].source", "news.items[].summary", "news.items[].publishedAt", "news.items[].imageUrl",
