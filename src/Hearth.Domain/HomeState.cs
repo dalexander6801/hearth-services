@@ -16,6 +16,7 @@ public sealed record HomeState(
     WeatherState Weather,
     CommuteState Commute,
     CalendarState Calendar,
+    NewsState News,
     ClimateState Climate,
     DoorState Door,
     TimersState Timers,
@@ -30,6 +31,7 @@ public sealed record HomeState(
         new WeatherState(new WeatherNow(0, "", 0), [], [], DateTimeOffset.UnixEpoch, DateTimeOffset.UnixEpoch, ""),
         new CommuteState(false, [], null, DateTimeOffset.UnixEpoch),
         new CalendarState([]),
+        new NewsState([], DateTimeOffset.UnixEpoch),
         new ClimateState(0, 0, ClimateMode.Off, ClimateAction.Idle),
         new DoorState(null, null, null),
         new TimersState([]),
@@ -310,6 +312,50 @@ public sealed record MapInfo(bool Available, LatLon Center);
 public sealed record CalendarEvent(string Id, string Title, DateTimeOffset Start, DateTimeOffset End, bool AllDay, string? Note);
 
 public sealed record CalendarState(IReadOnlyList<CalendarEvent> Events);
+
+// News: headlines from the configured RSS and Atom feeds. No links: the panel is a kiosk, and
+// tapping a headline must not take it off the panel.
+
+/// <param name="Id">The feed's id for the story (its guid, else its link); the same on every refresh.</param>
+/// <param name="Source">The feed's name as configured, such as "BBC News".</param>
+/// <param name="Summary">A sentence or two of plain text; null when the feed gives none.</param>
+/// <param name="PublishedAt">Null when the feed gives no date it can be read from.</param>
+/// <param name="ImageUrl">A small https picture of the story, when the feed has one.</param>
+public sealed record NewsItem(string Id, string Title, string Source, string? Summary, DateTimeOffset? PublishedAt, string? ImageUrl);
+
+/// <param name="Items">Newest first, at most <see cref="MaxItems"/>.</param>
+/// <param name="UpdatedAt">When the headlines were last fetched; the Unix epoch before the first time.</param>
+public sealed record NewsState(IReadOnlyList<NewsItem> Items, DateTimeOffset UpdatedAt)
+{
+    /// <summary>How many headlines the panel keeps, across every feed.</summary>
+    public const int MaxItems = 20;
+
+    /// <summary>
+    /// The headlines to show from every feed's items: newest first (undated ones after the dated, in
+    /// feed order), each story once (by id, and by title, since one story often runs in two feeds of
+    /// the same paper), at most <see cref="MaxItems"/>.
+    /// </summary>
+    public static IReadOnlyList<NewsItem> Latest(IEnumerable<NewsItem> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        var titles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return [.. items
+            .Select((item, order) => (item, order))
+            .OrderByDescending(entry => entry.item.PublishedAt.HasValue)
+            .ThenByDescending(entry => entry.item.PublishedAt)
+            .ThenBy(entry => entry.order)
+            .Select(entry => entry.item)
+            .Where(item =>
+            {
+                // Both sets learn every item, so a later copy is caught by either.
+                var newId = ids.Add(item.Id);
+                var newTitle = titles.Add(item.Title.Trim());
+                return newId && newTitle;
+            })
+            .Take(MaxItems)];
+    }
+}
 
 // Climate
 

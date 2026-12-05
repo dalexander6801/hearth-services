@@ -146,6 +146,10 @@ public sealed class ContractTests(HearthApp app) : IClassFixture<HearthApp>
         "calendar", "calendar.events",
         "calendar.events[].id", "calendar.events[].title", "calendar.events[].start", "calendar.events[].end", "calendar.events[].allDay", "calendar.events[].note",
 
+        "news", "news.items",
+        "news.items[].id", "news.items[].title", "news.items[].source", "news.items[].summary", "news.items[].publishedAt", "news.items[].imageUrl",
+        "news.updatedAt",
+
         "climate", "climate.currentF", "climate.targetF", "climate.mode", "climate.action",
 
         "door", "door.lastEventKind", "door.lastEventAt", "door.snapshotUrl",

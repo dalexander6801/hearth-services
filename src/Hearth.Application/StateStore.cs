@@ -12,6 +12,7 @@ public static class Slices
     public const string Weather = "weather";
     public const string Commute = "commute";
     public const string Calendar = "calendar";
+    public const string News = "news";
     public const string Climate = "climate";
     public const string Door = "door";
     public const string Timers = "timers";
@@ -43,6 +44,7 @@ public sealed class StateStore
         [Slices.Weather] = s => s.Weather,
         [Slices.Commute] = s => s.Commute,
         [Slices.Calendar] = s => s.Calendar,
+        [Slices.News] = s => s.News,
         [Slices.Climate] = s => s.Climate,
         [Slices.Door] = s => s.Door,
         [Slices.Timers] = s => s.Timers,

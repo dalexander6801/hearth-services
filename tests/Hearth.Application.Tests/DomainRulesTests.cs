@@ -30,6 +30,33 @@ public class DomainRulesTests
         after.CurrentF.ShouldBe(68);
     }
 
+    private static NewsItem Story(string id, string title, int? hour) =>
+        new(id, title, "Example", null, hour is { } h ? new DateTimeOffset(2026, 12, 4, h, 0, 0, TimeSpan.Zero) : null, null);
+
+    [Fact]
+    public void Headlines_are_newest_first_with_undated_ones_last_in_feed_order()
+    {
+        var latest = NewsState.Latest([Story("a", "A", 9), Story("b", "B", null), Story("c", "C", 15), Story("d", "D", null), Story("e", "E", 12)]);
+
+        latest.Select(i => i.Id).ShouldBe(["c", "e", "a", "b", "d"]);
+    }
+
+    [Fact]
+    public void A_story_in_two_feeds_is_shown_once()
+    {
+        var latest = NewsState.Latest([Story("a", "Bridge closes", 9), Story("a", "Bridge closes", 9), Story("b", " bridge CLOSES ", 10)]);
+
+        latest.Select(i => i.Id).ShouldBe(["b"]);
+    }
+
+    [Fact]
+    public void At_most_twenty_headlines_are_kept()
+    {
+        var latest = NewsState.Latest(Enumerable.Range(0, 30).Select(i => Story($"{i}", $"Story {i}", i % 24)));
+
+        latest.Count.ShouldBe(NewsState.MaxItems);
+    }
+
     [Fact]
     public void A_new_target_is_normalized_first() =>
         new ClimateState(68, 68, ClimateMode.Heat, ClimateAction.Idle).WithTarget(200).TargetF.ShouldBe(ClimateState.MaxTargetF);

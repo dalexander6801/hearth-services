@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- An Atom 1.0 feed (RFC 4287) with Media RSS pictures; the stories and addresses are invented. -->
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+  <title>Example Weekly</title>
+  <id>urn:uuid:60a76c80-d399-11d9-b93c-0003939e0af6</id>
+  <updated>2026-12-04T18:30:02Z</updated>
+  <link href="https://weekly.example.org/"/>
+  <entry>
+    <title type="html">Snow ploughs ready as &lt;em&gt;first frost&lt;/em&gt; arrives</title>
+    <link rel="alternate" href="https://weekly.example.org/2026/12/ploughs"/>
+    <id>urn:uuid:1225c695-cfb8-4ebb-aaaa-80da344efa6a</id>
+    <published>2026-12-04T07:15:00-05:00</published>
+    <updated>2026-12-04T09:00:00-05:00</updated>
+    <summary>The county has twelve ploughs and a full salt barn for the season.</summary>
+    <media:group>
+      <media:content url="https://weekly.example.org/img/ploughs.jpg" medium="image" width="640"/>
+    </media:group>
+  </entry>
+  <entry>
+    <title>Bakery opens a second shop by the station</title>
+    <link href="https://weekly.example.org/2026/12/bakery"/>
+    <link rel="enclosure" type="image/png" href="https://weekly.example.org/img/bakery.png"/>
+    <id>tag:weekly.example.org,2026:bakery</id>
+    <updated>2026-12-03T12:00:00Z</updated>
+    <content type="html">&lt;p&gt;Fresh bread from six in the morning.&lt;/p&gt;</content>
+  </entry>
+</feed>

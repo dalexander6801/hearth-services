@@ -4,6 +4,7 @@ using Hearth.Infrastructure.Bluetooth;
 using Hearth.Infrastructure.HomeAssistant;
 using Hearth.Infrastructure.Hue;
 using Hearth.Infrastructure.Nest;
+using Hearth.Infrastructure.News;
 using Hearth.Infrastructure.Simulated;
 using Hearth.Infrastructure.Spotify;
 using Hearth.Infrastructure.Traffic;
@@ -31,6 +32,7 @@ public static class ServiceCollectionExtensions
         services.Configure<NestOptions>(configuration.GetSection(NestOptions.Section));
         services.Configure<BluetoothOptions>(configuration.GetSection(BluetoothOptions.Section));
         services.Configure<HomeAssistantOptions>(configuration.GetSection(HomeAssistantOptions.Section));
+        services.Configure<NewsOptions>(configuration.GetSection(NewsOptions.Section));
 
         var hue = configuration.GetSection(HueOptions.Section).Get<HueOptions>() ?? new HueOptions();
         if (hue.IsConfigured)
@@ -110,6 +112,17 @@ public static class ServiceCollectionExtensions
         }
 
         services.AddHostedService<SimulatedHousehold>();
+
+        var news = configuration.GetSection(NewsOptions.Section).Get<NewsOptions>() ?? new NewsOptions();
+        if (news.IsConfigured)
+        {
+            services.AddHttpClient(RssNews.HttpClientName, RssNews.ConfigureClient);
+            services.AddHostedService<RssNews>();
+        }
+        else
+        {
+            services.AddHostedService<SimulatedNews>();
+        }
 
         services.AddHttpClient(OpenMeteoWeather.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(10));
         services.AddHostedService<OpenMeteoWeather>();

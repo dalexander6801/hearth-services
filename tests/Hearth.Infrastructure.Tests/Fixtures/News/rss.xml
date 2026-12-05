@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><rss xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:atom="http://www.w3.org/2005/Atom" version="2.0" xmlns:media="http://search.yahoo.com/mrss/">
+    <!-- Laid out like BBC News's feed (RSS 2.0, CDATA text, guid, media:thumbnail) on 2026-12-04;
+         the stories, addresses and pictures are invented. -->
+    <channel>
+        <title><![CDATA[Example News]]></title>
+        <description><![CDATA[Example News - Front Page]]></description>
+        <link>https://news.example.com/</link>
+        <generator>RSS for Node</generator>
+        <lastBuildDate>Fri, 04 Dec 2026 20:00:00 GMT</lastBuildDate>
+        <atom:link href="https://news.example.com/rss.xml" rel="self" type="application/rss+xml"/>
+        <language><![CDATA[en-gb]]></language>
+        <ttl>15</ttl>
+        <item>
+            <title><![CDATA[Harbour bridge to close for a week of repairs]]></title>
+            <description><![CDATA[Drivers are advised to use the ring road while engineers replace the expansion joints.]]></description>
+            <link>https://news.example.com/articles/a1?at_medium=RSS&amp;at_campaign=rss</link>
+            <guid isPermaLink="false">https://news.example.com/articles/a1#1</guid>
+            <pubDate>Fri, 04 Dec 2026 18:19:52 GMT</pubDate>
+            <media:thumbnail width="240" height="135" url="https://images.example.com/240/a1.jpg"/>
+        </item>
+        <item>
+            <title><![CDATA[Museum &amp; gardens open late for the winter lights]]></title>
+            <description><![CDATA[<p>The trail runs <b>every evening</b> until January.</p><p>Tickets go on sale on Monday.</p>]]></description>
+            <link>https://news.example.com/articles/a2?at_medium=RSS&amp;at_campaign=rss</link>
+            <guid isPermaLink="false">https://news.example.com/articles/a2#0</guid>
+            <pubDate>Fri, 04 Dec 2026 16:05:00 GMT</pubDate>
+            <media:thumbnail width="240" height="135" url="http://images.example.com/240/a2.jpg"/>
+        </item>
+        <item>
+            <description><![CDATA[A story with no title is left out.]]></description>
+            <link>https://news.example.com/articles/a3</link>
+            <guid isPermaLink="false">https://news.example.com/articles/a3#0</guid>
+            <pubDate>Fri, 04 Dec 2026 15:00:00 GMT</pubDate>
+        </item>
+        <item>
+            <title><![CDATA[Village fete raises record sum for the lifeboat crew]]></title>
+            <link>https://news.example.com/articles/a4?at_medium=RSS&amp;at_campaign=rss</link>
+            <pubDate>Fri, 04 Dec 2026 09:30:00 EST</pubDate>
+            <enclosure url="https://images.example.com/240/a4.jpg" type="image/jpeg" length="1024"/>
+        </item>
+        <item>
+            <title><![CDATA[Orchestra's new season begins with a free concert]]></title>
+            <description><![CDATA[Its new conductor chose a program of winter music.]]></description>
+            <guid isPermaLink="false">https://news.example.com/articles/a5#0</guid>
+            <pubDate>not a date</pubDate>
+        </item>
+    </channel>
+</rss>

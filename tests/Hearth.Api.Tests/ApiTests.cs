@@ -22,6 +22,7 @@ public sealed class HearthApp : WebApplicationFactory<Program>
         // Not "Development": that would load this PC's user secrets and talk to the real Hue bridge.
         builder.UseEnvironment("Testing");
         builder.UseSetting("Weather:Provider", "simulated");
+        builder.UseSetting("News:Provider", "simulated");
         builder.UseSetting("Commute:AlwaysActive", "true");
 
         // A PC with real settings in its environment (Hue__AppKey and so on) would otherwise start
@@ -57,7 +58,7 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         var state = await StateAsync(app.CreateClient());
 
         state.EnumerateObject().Select(p => p.Name).ShouldBe(
-            ["lights", "plugs", "media", "bluetooth", "weather", "commute", "calendar", "climate", "door", "timers", "routines", "system"]);
+            ["lights", "plugs", "media", "bluetooth", "weather", "commute", "calendar", "news", "climate", "door", "timers", "routines", "system"]);
         state.GetProperty("media").GetProperty("repeat").GetString().ShouldBe("off");
         state.GetProperty("media").GetProperty("disallowed").ValueKind.ShouldBe(JsonValueKind.Array);
         state.GetProperty("commute").GetProperty("routes")[0].GetProperty("path").ValueKind.ShouldBe(JsonValueKind.Array);

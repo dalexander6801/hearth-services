@@ -3,6 +3,7 @@ using Hearth.Domain;
 using Hearth.Infrastructure.HomeAssistant;
 using Hearth.Infrastructure.Hue;
 using Hearth.Infrastructure.Nest;
+using Hearth.Infrastructure.News;
 using Hearth.Infrastructure.Simulated;
 using Hearth.Infrastructure.Spotify;
 using Hearth.Infrastructure.Traffic;
@@ -254,6 +255,38 @@ public class RegistrationTests
 
         provider.GetRequiredService<IOptions<WeatherOptions>>().Value.Provider.ShouldBe("openMeteo");
         HostedServiceTypes([]).ShouldContain(typeof(OpenMeteoWeather));
+    }
+
+    [Fact]
+    public void Without_news_feeds_the_news_is_simulated()
+    {
+        var hosted = HostedServiceTypes([]);
+
+        hosted.ShouldContain(typeof(SimulatedNews));
+        hosted.ShouldNotContain(typeof(RssNews));
+    }
+
+    [Fact]
+    public void With_a_news_feed_the_news_is_read_from_it()
+    {
+        var hosted = HostedServiceTypes(new() { ["News:Feeds:0:Name"] = "Example News", ["News:Feeds:0:Url"] = "https://news.example.com/rss.xml" });
+
+        hosted.ShouldContain(typeof(RssNews));
+        hosted.ShouldNotContain(typeof(SimulatedNews));
+    }
+
+    [Fact]
+    public void News_switched_off_stays_simulated_with_feeds_set()
+    {
+        var hosted = HostedServiceTypes(new()
+        {
+            ["News:Provider"] = "simulated",
+            ["News:Feeds:0:Name"] = "Example News",
+            ["News:Feeds:0:Url"] = "https://news.example.com/rss.xml",
+        });
+
+        hosted.ShouldContain(typeof(SimulatedNews));
+        hosted.ShouldNotContain(typeof(RssNews));
     }
 
     [Fact]
