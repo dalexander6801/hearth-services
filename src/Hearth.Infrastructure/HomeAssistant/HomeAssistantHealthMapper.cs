@@ -126,9 +126,6 @@ internal static class HomeAssistantHealthMapper
     internal static readonly ImmutableArray<string> WeekMetrics =
         [Steps, Exercise, ActiveEnergy, StandHours, SleepTotal, RestingHeartRate, Variability, DietaryEnergy, Weight];
 
-    /// <summary>Of <see cref="WeekMetrics"/>, the day's totals: a day's figure is its highest. The rest take the day's last.</summary>
-    private static readonly ImmutableHashSet<string> WeekTotals = [Steps, Exercise, ActiveEnergy, StandHours, DietaryEnergy];
-
     /// <summary>Every metric with a place of its own; anything else the phone sends goes under Other.</summary>
     private static readonly ImmutableHashSet<string> Placed =
     [
@@ -261,7 +258,10 @@ internal static class HomeAssistantHealthMapper
     }
 
     /// <summary>
-    /// Each day's figure for each of <see cref="WeekMetrics"/> (a total's highest, a measurement's last), as sent,
+    /// Each day's figure for each of <see cref="WeekMetrics"/>: the last the phone sent that day. Not a total's highest:
+    /// Home Assistant keeps only when a value arrived, not the day it was for, so when Health Auto Export catches up on
+    /// several days at once (its first sync, or an export by hand) they all land on that day, oldest first, ending
+    /// with the day itself. A day's total only grows, so its last is its highest otherwise.
     /// from Home Assistant's answer to <c>history/history_during_period</c> with <c>minimal_response</c>:
     /// <c>{"hae.x_step_count": [{"s": "812", "lu": 1796447578.16}]}</c>.
     /// </summary>
@@ -288,9 +288,7 @@ internal static class HomeAssistantHealthMapper
                     }
 
                     var key = (metric, LocalDate(DateTimeOffset.FromUnixTimeMilliseconds((long)(seconds * 1000)), zone));
-                    days[key] = !days.TryGetValue(key, out var known) ? (value, seconds)
-                        : WeekTotals.Contains(metric) ? (Math.Max(known.Value, value), Math.Max(known.At, seconds))
-                        : seconds >= known.At ? (value, seconds) : known;
+                    days[key] = !days.TryGetValue(key, out var known) || seconds >= known.At ? (value, seconds) : known;
                 }
             }
         }
@@ -298,7 +296,7 @@ internal static class HomeAssistantHealthMapper
         return days.ToImmutableDictionary(entry => entry.Key, entry => entry.Value.Value);
     }
 
-    /// <summary>The seven days to <paramref name="today"/>, oldest first; today takes what the phone sent today when the history is behind.</summary>
+    /// <summary>The seven days to <paramref name="today"/>, oldest first; today takes what the phone last sent today, which the history may not have yet.</summary>
     public static IReadOnlyList<HealthDay> Week(
         IReadOnlyDictionary<(string Metric, DateOnly Date), double> days,
         DateOnly today,
@@ -315,7 +313,7 @@ internal static class HomeAssistantHealthMapper
                 var sent = days.TryGetValue((metric, date), out var value) ? value : (double?)null;
                 if (date == today && state is not null && LocalDate(state.LastUpdated, zone) == today && Number(state) is { } now)
                 {
-                    sent = sent is null || !WeekTotals.Contains(metric) ? now : Math.Max(sent.Value, now);
+                    sent = now;
                 }
 
                 return Convert(sent, state is null ? null : Unit(state), unit);

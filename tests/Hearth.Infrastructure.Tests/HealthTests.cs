@@ -1,3 +1,4 @@
+using System.Globalization;
 using Hearth.Application;
 using Hearth.Domain;
 using Hearth.Infrastructure.Health;
@@ -124,7 +125,7 @@ public class HealthTests
         HomeAssistantHealthMapper.Convert(value, unit, target)!.Value.ShouldBe(expected, 0.001);
 
     [Fact]
-    public void The_week_takes_each_days_total_at_its_highest_and_each_measurement_at_its_last()
+    public void The_week_takes_each_days_last_figure()
     {
         var days = HomeAssistantHealthMapper.DailyValues(HomeAssistantMapperTests.Fixture("health-history.json"), Prefix, Home);
 
@@ -136,8 +137,22 @@ public class HealthTests
         week[1].WeightLb.ShouldBe(221.6, "weighed in kg on the 30th");
         week[2].ShouldBe(new HealthDay(new DateOnly(2026, 12, 1), 9500, 40, 500, null, null, 59, null, null, null));
         week[3].SleepHours.ShouldBe(7.25);
-        // Today: what the phone sent today, ahead of the history read earlier; resting heart rate is the latest, not the highest.
+        // Today: what the phone last sent today, ahead of the history read earlier.
         week[6].ShouldBe(new HealthDay(Today, 6234, 32, 383, null, 6.31, 57, 51, 414, null));
+    }
+
+    [Fact]
+    public void A_day_caught_up_on_with_the_days_before_it_keeps_its_own_last_figure()
+    {
+        // Health Auto Export's first sync sent a week of step counts in two minutes, oldest first.
+        var start = new DateTimeOffset(2026, 12, 4, 18, 29, 45, TimeSpan.Zero);
+        int[] sent = [4544, 9661, 8512, 6195, 9819, 4005, 1736];
+        var rows = sent.Select((steps, i) => new { s = steps.ToString(CultureInfo.InvariantCulture), lu = start.AddSeconds(20 * i).ToUnixTimeSeconds() + 0.5 });
+        using var history = System.Text.Json.JsonSerializer.SerializeToDocument(new Dictionary<string, object> { [Prefix + "step_count"] = rows.ToList() });
+
+        var days = HomeAssistantHealthMapper.DailyValues(history.RootElement, Prefix, Home);
+
+        days[("step_count", new DateOnly(2026, 12, 4))].ShouldBe(1736);
     }
 
     [Fact]
