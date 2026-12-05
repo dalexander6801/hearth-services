@@ -216,6 +216,39 @@ public class HomeAssistantMapperTests
         report.Presence.ShouldBe(DoorbellPresence.Available);
     }
 
+    /// <summary>The front door with Ring's last-activity sensor reading <paramref name="at"/> as a <paramref name="category"/>.</summary>
+    private static HaSnapshot WithLastActivity(HaSnapshot home, string at, string category)
+    {
+        const string id = "sensor.front_door_last_activity";
+        var entity = new HaEntity(id, HomeAssistantMapper.RingPlatform, "dev-front-door", null, "last_activity", "100000001-last_activity", null, false);
+        var state = new HaState(id, at, ImmutableDictionary<string, string?>.Empty.Add("category", category).Add("device_class", "timestamp"), FrontDoorMotion, FrontDoorMotion);
+        return (home with { Entities = home.Entities.SetItem(id, entity) }).WithState(id, state);
+    }
+
+    [Fact]
+    public void Before_any_event_since_home_assistant_started_rings_history_gives_the_last_one()
+    {
+        // Event entities only know what happened since Home Assistant started; the activity sensor knows Ring's history.
+        var home = With(With(Home(), "event.front_door_ding", "unknown"), "event.front_door_motion", "unknown");
+
+        HomeAssistantMapper.Door(WithLastActivity(home, "2026-12-02T22:47:08+00:00", "ding"), null).State.ShouldBe(
+            new DoorState(DoorEventKind.Ring, new DateTimeOffset(2026, 12, 2, 22, 47, 8, TimeSpan.Zero), "/api/door/snapshot?v=7412345678901234567"));
+        // Someone opening the live view is not an event.
+        HomeAssistantMapper.Door(WithLastActivity(home, "2026-12-02T22:47:08+00:00", "on_demand"), null).State.LastEventKind.ShouldBeNull();
+    }
+
+    [Fact]
+    public void The_later_of_the_events_and_rings_history_is_the_last_event()
+    {
+        var older = HomeAssistantMapper.Door(WithLastActivity(Home(), "2026-12-01T08:00:00+00:00", "ding"), null).State;
+        older.LastEventKind.ShouldBe(DoorEventKind.Motion);
+        older.LastEventAt.ShouldBe(FrontDoorMotion);
+
+        var newer = HomeAssistantMapper.Door(WithLastActivity(Home(), "2026-12-03T16:00:00+00:00", "ding"), null).State;
+        newer.LastEventKind.ShouldBe(DoorEventKind.Ring);
+        newer.LastEventAt.ShouldBe(new DateTimeOffset(2026, 12, 3, 16, 0, 0, TimeSpan.Zero));
+    }
+
     [Fact]
     public void A_named_device_is_used_instead_and_a_camera_without_a_recording_has_no_snapshot()
     {

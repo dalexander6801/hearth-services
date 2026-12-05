@@ -10,10 +10,11 @@ using Microsoft.Extensions.Options;
 namespace Hearth.Infrastructure.HomeAssistant;
 
 /// <summary>
-/// The one connection to Home Assistant that the plugs and the doorbell share. It keeps a live copy of the
-/// entity and device registries and of every entity's state over the WebSocket API (signed in with the
+/// The one connection to Home Assistant that the plugs, the doorbell and the car share. It keeps a live copy of
+/// the entity and device registries and of every entity's state over the WebSocket API (signed in with the
 /// long-lived token, then <c>state_changed</c> events), reconnecting with a growing pause when Home Assistant
-/// goes away. Commands and camera stills go over the REST API.
+/// goes away. Camera stills and the plugs' commands go over the REST API. The car's commands go over the
+/// WebSocket, whose errors carry Home Assistant's own message: a car that refuses says why.
 /// </summary>
 public sealed partial class HomeAssistantConnection(
     IHttpClientFactory httpClients,
@@ -31,6 +32,7 @@ public sealed partial class HomeAssistantConnection(
 
     private readonly Lock _gate = new();
     private HomeAssistantView _view = HomeAssistantView.Initial;
+    private Calls? _calls;
 
     /// <summary>Raised after every change of <see cref="Current"/>, on the connection's own thread. Handlers must be quick and must not throw.</summary>
     public event EventHandler? Changed;
@@ -77,6 +79,46 @@ public sealed partial class HomeAssistantConnection(
         {
             LogServiceRefused(logger, domain, service, (int)response.StatusCode);
             throw new HomeAssistantException($"Home Assistant answered {(int)response.StatusCode} to {domain}.{service}.");
+        }
+    }
+
+    /// <summary>
+    /// Calls a Home Assistant action on one entity over the WebSocket, with its <paramref name="data"/>, such as
+    /// <c>climate.set_temperature</c> with <c>{ "temperature": 70 }</c>, and waits for it to finish.
+    /// </summary>
+    /// <exception cref="HomeAssistantException">Not connected, or the action failed; the message says why, in Home Assistant's words.</exception>
+    public async Task CallServiceAsync(string domain, string service, string entityId, JsonObject? data, CancellationToken cancellationToken)
+    {
+        Calls calls;
+        lock (_gate)
+        {
+            calls = _calls ?? throw new HomeAssistantException("Not connected to Home Assistant.");
+        }
+
+        var message = new JsonObject
+        {
+            ["type"] = "call_service",
+            ["domain"] = domain,
+            ["service"] = service,
+            ["target"] = new JsonObject { ["entity_id"] = entityId },
+        };
+        if (data is not null)
+        {
+            message["service_data"] = data;
+        }
+
+        try
+        {
+            await calls.RequestAsync(message, cancellationToken);
+        }
+        catch (HomeAssistantException ex)
+        {
+            LogActionFailed(logger, domain, service, ex.Message);
+            throw;
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException)
+        {
+            throw new HomeAssistantException("Home Assistant did not answer.", ex);
         }
     }
 
@@ -172,6 +214,11 @@ public sealed partial class HomeAssistantConnection(
         using var session = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
         using var registryChanged = new SemaphoreSlim(0);
         var calls = new Calls(socket, time, RequestTimeout);
+        lock (_gate)
+        {
+            _calls = calls;
+        }
+
         var receiving = ReceiveAsync(socket, calls, registryChanged, session.Token);
         try
         {
@@ -208,6 +255,11 @@ public sealed partial class HomeAssistantConnection(
         }
         finally
         {
+            lock (_gate)
+            {
+                _calls = null;
+            }
+
             await session.CancelAsync();
             calls.FailAll();
             await receiving.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -336,11 +388,15 @@ public sealed partial class HomeAssistantConnection(
 
             if (message.TryGetProperty("success", out var success) && success.ValueKind == JsonValueKind.False)
             {
-                var code = message.TryGetProperty("error", out var error) && error.TryGetProperty("code", out var c) ? c.ToString() : "unknown";
+                var error = message.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.Object ? e : default;
+                var code = error.ValueKind == JsonValueKind.Object && error.TryGetProperty("code", out var c) ? c.ToString() : "unknown";
+                var reason = error.ValueKind == JsonValueKind.Object && error.TryGetProperty("message", out var m) && m.ValueKind == JsonValueKind.String
+                    ? m.GetString()
+                    : null;
                 // The registries are for administrators only: a token of an ordinary user signs in, then gets this.
                 answer.TrySetException(code == "unauthorized"
                     ? new HomeAssistantAuthException("The token's Home Assistant user is not an administrator.")
-                    : new HomeAssistantException($"Home Assistant refused a request ({code})."));
+                    : new HomeAssistantException(string.IsNullOrWhiteSpace(reason) ? $"Home Assistant refused a request ({code})." : reason));
                 return;
             }
 
@@ -376,6 +432,9 @@ public sealed partial class HomeAssistantConnection(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Home Assistant answered {Status} to {Domain}.{Service}")]
     private static partial void LogServiceRefused(ILogger logger, string domain, string service, int status);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Home Assistant could not do {Domain}.{Service}: {Reason}")]
+    private static partial void LogActionFailed(ILogger logger, string domain, string service, string reason);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Home Assistant had no camera still ({Status})")]
     private static partial void LogCameraRefused(ILogger logger, int status);

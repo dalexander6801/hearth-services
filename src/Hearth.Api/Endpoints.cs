@@ -53,6 +53,22 @@ public static class Endpoints
         api.MapPost("/plugs/{id}", async (string id, OnRequest request, IPlugProvider plugs, CancellationToken ct) =>
             Found(await plugs.SetAsync(id, request.On, ct)));
 
+        // The car. Commands answer 204 once the car has answered; a refusal arrives as CarState.Problem.
+        api.MapPost("/car", async (CarCommand command, ICarProvider car, CancellationToken ct) =>
+            command.Keeper is { } keeper && !Enum.IsDefined(keeper)
+                ? Results.Problem("Keeper is off, keep, dog or camp.", statusCode: StatusCodes.Status400BadRequest)
+                : Found(await car.SetAsync(command, ct)));
+
+        api.MapPost("/car/heaters/{id}", async (string id, CarHeaterCommand command, ICarProvider car, CancellationToken ct) =>
+            command.Level is { } level && !Enum.IsDefined(level)
+                ? Results.Problem("Level is off, low, medium or high.", statusCode: StatusCodes.Status400BadRequest)
+                : Found(await car.SetHeaterAsync(id, command, ct)));
+
+        api.MapPost("/car/actions/{action}", async (string action, ICarProvider car, CancellationToken ct) =>
+            Enum.TryParse<CarAction>(action, ignoreCase: true, out var parsed) && Enum.IsDefined(parsed) && !int.TryParse(action, out _)
+                ? Found(await car.RunAsync(parsed, ct))
+                : Results.NotFound());
+
         api.MapPost("/media/volume", async (VolumeRequest request, IMediaProvider media, CancellationToken ct) =>
         {
             await media.SetVolumeAsync(request.Volume, ct);

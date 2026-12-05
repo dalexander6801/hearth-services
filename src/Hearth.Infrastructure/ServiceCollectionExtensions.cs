@@ -54,7 +54,7 @@ public static class ServiceCollectionExtensions
             services.AddProvider<ILightingProvider, SimulatedLighting>();
         }
 
-        // Plugs (Tuya) and the Ring doorbell both come through Home Assistant, over one shared connection.
+        // Plugs (Tuya), the Ring doorbell and the car (Tesla Fleet) come through Home Assistant, over one shared connection.
         var homeAssistant = configuration.GetSection(HomeAssistantOptions.Section).Get<HomeAssistantOptions>() ?? new HomeAssistantOptions();
         if (homeAssistant.IsConfigured)
         {
@@ -69,11 +69,13 @@ public static class ServiceCollectionExtensions
             services.AddHostedService(provider => provider.GetRequiredService<HomeAssistantConnection>());
             services.AddProvider<IPlugProvider, HomeAssistantPlugs>();
             services.AddProvider<IDoorCamera, HomeAssistantDoorbell>();
+            services.AddProvider<ICarProvider, HomeAssistantCar>();
         }
         else
         {
             services.AddProvider<IPlugProvider, SimulatedPlugs>();
             services.AddProvider<IDoorCamera, SimulatedDoorbell>();
+            services.AddProvider<ICarProvider, SimulatedCar>();
         }
 
         var spotify = configuration.GetSection(SpotifyOptions.Section).Get<SpotifyOptions>() ?? new SpotifyOptions();

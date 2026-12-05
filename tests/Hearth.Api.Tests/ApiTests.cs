@@ -59,7 +59,7 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         var state = await StateAsync(app.CreateClient());
 
         state.EnumerateObject().Select(p => p.Name).ShouldBe(
-            ["lights", "plugs", "media", "bluetooth", "weather", "commute", "calendar", "news", "climate", "door", "timers", "routines", "system"]);
+            ["lights", "plugs", "media", "bluetooth", "weather", "commute", "calendar", "news", "climate", "door", "car", "timers", "routines", "system"]);
         state.GetProperty("media").GetProperty("repeat").GetString().ShouldBe("off");
         state.GetProperty("media").GetProperty("disallowed").ValueKind.ShouldBe(JsonValueKind.Array);
         state.GetProperty("commute").GetProperty("routes")[0].GetProperty("path").ValueKind.ShouldBe(JsonValueKind.Array);
@@ -99,6 +99,30 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         bedroom.GetProperty("brightness").GetInt32().ShouldBe(40);
         state.GetProperty("media").GetProperty("volume").GetInt32().ShouldBe(20);
         state.GetProperty("climate").GetProperty("targetF").GetDouble().ShouldBe(71);
+    }
+
+    [Fact]
+    public async Task The_car_takes_commands_heaters_and_actions_and_refuses_unknown_ones()
+    {
+        var client = app.CreateClient();
+
+        (await client.PostAsJsonAsync("/api/car", new { locked = false, keeper = "dog", targetF = 99, chargeLimit = 30 }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsJsonAsync("/api/car", new { keeper = "party" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await client.PostAsJsonAsync("/api/car/heaters/seat-front-left", new { level = "high" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsJsonAsync("/api/car/heaters/seat-rear-left", new { level = "high" }, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.PostAsync("/api/car/actions/flashLights", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await client.PostAsync("/api/car/actions/launch", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await client.PostAsync("/api/car/actions/2", null, Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        var car = (await StateAsync(client)).GetProperty("car");
+        car.GetProperty("locked").GetBoolean().ShouldBeFalse();
+        car.GetProperty("keeper").GetString().ShouldBe("dog");
+        car.GetProperty("climateOn").GetBoolean().ShouldBeTrue();
+        car.GetProperty("targetF").GetDouble().ShouldBe(CarState.MaxTargetF);
+        car.GetProperty("chargeLimit").GetInt32().ShouldBe(CarState.MinChargeLimit);
+        car.GetProperty("heaters")[0].GetProperty("level").GetString().ShouldBe("high");
+        car.GetProperty("heaters")[0].GetProperty("auto").GetBoolean().ShouldBeFalse();
+        car.GetProperty("actions")[1].GetString().ShouldBe("flashLights");
     }
 
     [Fact]

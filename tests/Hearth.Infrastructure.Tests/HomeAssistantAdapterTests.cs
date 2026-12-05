@@ -27,6 +27,7 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
     private readonly HomeAssistantConnection _connection;
     private readonly HomeAssistantPlugs _plugs;
     private readonly HomeAssistantDoorbell _doorbell;
+    private readonly HomeAssistantCar _car;
 
     public HomeAssistantAdapterTests()
     {
@@ -40,6 +41,7 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
         };
         _plugs = new HomeAssistantPlugs(_connection, _store, integrations, options);
         _doorbell = new HomeAssistantDoorbell(_connection, _store, integrations, options, TimeProvider.System, NullLogger<HomeAssistantDoorbell>.Instance);
+        _car = new HomeAssistantCar(_connection, _store, integrations, options);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -48,15 +50,18 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
     {
         await _plugs.StopAsync(CancellationToken.None);
         await _doorbell.StopAsync(CancellationToken.None);
+        await _car.StopAsync(CancellationToken.None);
         await _connection.StopAsync(CancellationToken.None);
         _connection.Dispose();
         _doorbell.Dispose();
+        _car.Dispose();
     }
 
     private async Task StartAsync()
     {
         await _plugs.StartAsync(Ct);
         await _doorbell.StartAsync(Ct);
+        await _car.StartAsync(Ct);
         await _connection.StartAsync(Ct);
     }
 
@@ -308,6 +313,66 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
         _rest.Requests.ShouldBeEmpty();
     }
 
+    // --- The car ---
+
+    private List<JsonObject> ActionsSent() => [.. _homeAssistant.Sent.Where(m => m["type"]!.GetValue<string>() == "call_service")];
+
+    [Fact]
+    public async Task The_car_loads_and_its_commands_go_over_the_websocket_with_their_data()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+        await EventuallyAsync(() => _store.Current.Car.Present);
+
+        _store.Current.Car.Name.ShouldBe("Model 3");
+        Health(Integrations.Car).ShouldBe(new Integration("car", "Tesla", IntegrationStatus.Ok, null));
+
+        (await _car.SetAsync(new CarCommand(Locked: false, TargetF: 68), Ct)).ShouldBeTrue();
+        (await _car.SetHeaterAsync("seat-front-right", new CarHeaterCommand(HeatLevel.Low), Ct)).ShouldBeTrue();
+        (await _car.RunAsync(CarAction.Honk, Ct)).ShouldBeTrue();
+        (await _car.RunAsync(CarAction.Boombox, Ct)).ShouldBeFalse();
+        (await _car.SetHeaterAsync("seat-rear-left", new CarHeaterCommand(HeatLevel.Low), Ct)).ShouldBeFalse();
+
+        // Ids depend on how many requests the load took.
+        ActionsSent().Select(m => { m.Remove("id"); return m.ToJsonString(); }).ShouldBe(
+        [
+            """{"type":"call_service","domain":"lock","service":"unlock","target":{"entity_id":"lock.model_3_lock"}}""",
+            """{"type":"call_service","domain":"climate","service":"set_temperature","target":{"entity_id":"climate.model_3_climate"},"service_data":{"temperature":68}}""",
+            """{"type":"call_service","domain":"select","service":"select_option","target":{"entity_id":"select.model_3_seat_heater_front_right"},"service_data":{"option":"low"}}""",
+            """{"type":"call_service","domain":"button","service":"press","target":{"entity_id":"button.model_3_honk_horn"}}""",
+        ]);
+    }
+
+    [Fact]
+    public async Task A_refused_command_shows_the_cars_reason_until_a_command_works()
+    {
+        const string Reason = "Command failed: Vehicle did not recognize the key used to authorize command.";
+        await StartAsync();
+        await ConnectedAsync();
+        await EventuallyAsync(() => _store.Current.Car.Present);
+
+        _homeAssistant.RefuseActions = Reason;
+        (await _car.SetAsync(new CarCommand(Locked: false, Climate: true), Ct)).ShouldBeTrue();
+
+        _store.Current.Car.Problem.ShouldBe(Reason);
+        // The rest of the command is not sent once the car has refused.
+        ActionsSent().Count.ShouldBe(1);
+
+        _homeAssistant.RefuseActions = null;
+        await _car.RunAsync(CarAction.FlashLights, Ct);
+        _store.Current.Car.Problem.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task A_car_command_before_connecting_is_no_car()
+    {
+        _homeAssistant.Silent = true;
+        await StartAsync();
+
+        (await _car.SetAsync(new CarCommand(Locked: true), Ct)).ShouldBeFalse();
+        Health(Integrations.Car).Detail.ShouldBe("Connecting to Home Assistant");
+    }
+
     // --- Helpers ---
 
     private static JsonElement Json(string json) => JsonDocument.Parse(json).RootElement.Clone();
@@ -330,6 +395,9 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
         public volatile bool Silent;
         public volatile bool Garbled;
         public volatile bool ExtraPlug;
+
+        /// <summary>When set, every action fails with this message, as a car that refuses does.</summary>
+        public volatile string? RefuseActions;
 
         public FakeSocket? Current { get; private set; }
 
@@ -382,20 +450,27 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
                 "config/entity_registry/list" => Result(id, Registry()),
                 "config/device_registry/list" => Result(id, Devices()),
                 "get_states" => Result(id, States()),
+                "call_service" when RefuseActions is { } reason =>
+                    Json($$$"""{"id": {{{id}}}, "type": "result", "success": false, "error": {"code": "home_assistant_error", "message": {{{JsonValue.Create(reason).ToJsonString()}}}}}"""),
+                "call_service" => Result(id, """{"context": {"id": "01J0000000000000000000000"}, "response": null}"""),
                 _ => Json($$$"""{"id": {{{id}}}, "type": "result", "success": false, "error": {"code": "unknown_command", "message": "Unknown command."}}"""),
             };
         }
 
-        private string Registry() => Extra(HomeAssistantMapperTests.Fixture("entity-registry.json"),
+        private string Registry() => Extra(Merge("entity-registry.json", "tesla-entity-registry.json"),
             """{"device_id": "dev-plug-4", "disabled_by": null, "entity_category": null, "entity_id": "switch.plug_4_socket_1", "hidden_by": null, "name": null, "platform": "tuya", "translation_key": "socket", "unique_id": "tuya.plug4switch_1"}""");
 
-        private string Devices() => Extra(HomeAssistantMapperTests.Fixture("device-registry.json"), """{"id": "dev-plug-4", "name_by_user": null, "name": "Plug 4"}""");
+        private string Devices() => Extra(Merge("device-registry.json", "tesla-device-registry.json"), """{"id": "dev-plug-4", "name_by_user": null, "name": "Plug 4"}""");
 
-        private string States() => Extra(HomeAssistantMapperTests.Fixture("states.json"),
+        private string States() => Extra(Merge("states.json", "tesla-states.json"),
             """{"entity_id": "switch.plug_4_socket_1", "state": "off", "attributes": {"friendly_name": "Plug 4 Socket 1"}, "last_changed": "2026-12-03T12:00:00+00:00", "last_updated": "2026-12-03T12:00:00+00:00"}""");
 
         private string Extra(JsonElement fixture, string extra) =>
             ExtraPlug ? fixture.GetRawText().TrimEnd().TrimEnd(']') + "," + extra + "]" : fixture.GetRawText();
+
+        /// <summary>The house's fixture and the garage's, as one list.</summary>
+        private static JsonElement Merge(string house, string garage) =>
+            Json(new JsonArray([.. JsonNode.Parse(HomeAssistantMapperTests.Fixture(house).GetRawText())!.AsArray().Select(n => n?.DeepClone()), .. JsonNode.Parse(HomeAssistantMapperTests.Fixture(garage).GetRawText())!.AsArray().Select(n => n?.DeepClone())]).ToJsonString());
 
         private static JsonElement Result(int id, string result) =>
             Json($$$"""{"id": {{{id}}}, "type": "result", "success": true, "result": {{{result}}}}""");

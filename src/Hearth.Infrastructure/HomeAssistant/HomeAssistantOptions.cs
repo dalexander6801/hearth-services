@@ -1,14 +1,14 @@
 namespace Hearth.Infrastructure.HomeAssistant;
 
 /// <summary>
-/// Home Assistant, running beside Hearth on the Pi. The smart plugs (Tuya / Smart Life) and the Ring
-/// doorbell are signed in to there once; Hearth only uses its API, with a long-lived access token.
+/// Home Assistant, running beside Hearth on the Pi. The smart plugs (Tuya / Smart Life), the Ring
+/// doorbell and the Tesla are signed in to there once; Hearth only uses its API, with a long-lived access token.
 /// </summary>
 public sealed class HomeAssistantOptions
 {
     public const string Section = "HomeAssistant";
 
-    /// <summary>What the plugs and Ring show on the health screen while Home Assistant is not set up.</summary>
+    /// <summary>What the plugs, Ring and the car show on the health screen while Home Assistant is not set up.</summary>
     public const string NotConnectedDetail = "Not connected: set up Home Assistant (deploy/.env.example)";
 
     /// <summary>Where Home Assistant answers. It runs on the Pi with host networking, so the default reaches it.</summary>
@@ -28,6 +28,9 @@ public sealed class HomeAssistantOptions
     /// Empty picks the doorbell (the device that reports presses).
     /// </summary>
     public string? Doorbell { get; set; }
+
+    /// <summary>Which Tesla to show, by its name in Home Assistant, when there is more than one. Empty picks the first.</summary>
+    public string? Car { get; set; }
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(Token) && BaseUri is not null;
 

@@ -30,6 +30,7 @@ internal static class HomeAssistantMapper
     private const string RingMotion = "motion";
     private const string RingLiveView = "live_view";
     private const string RingLastRecording = "last_recording";
+    private const string RingLastActivity = "last_activity";
 
     // --- Reading Home Assistant's answers ---
 
@@ -229,7 +230,9 @@ internal static class HomeAssistantMapper
 
     /// <summary>
     /// The front door from the Ring integration: the device named <paramref name="doorbell"/>, or else the
-    /// doorbell (the Ring device that reports presses). The latest press or motion is the last event.
+    /// doorbell (the Ring device that reports presses). The latest press or motion is the last event: from the
+    /// event entities, which only know what happened since Home Assistant started, or from the last-activity
+    /// sensor, which Ring's history fills in a little later.
     /// </summary>
     public static DoorReport Door(HaSnapshot snapshot, string? doorbell)
     {
@@ -258,6 +261,20 @@ internal static class HomeAssistantMapper
                 kind = eventKind;
                 at = fired;
             }
+        }
+
+        // Ring's history: the latest recorded event and what it was. A live view someone opened is not an event.
+        var activity = snapshot.StateOf(Find(device.Entities, "sensor", RingLastActivity)?.EntityId);
+        var activityKind = activity?.Attribute("category") switch
+        {
+            "ding" => DoorEventKind.Ring,
+            "motion" => DoorEventKind.Motion,
+            _ => (DoorEventKind?)null,
+        };
+        if (activityKind is not null && Timestamp(activity!.State) is { } recorded && (at is null || recorded > at))
+        {
+            kind = activityKind;
+            at = recorded;
         }
 
         var reachable = device.Entities.Any(e => snapshot.StateOf(e.EntityId) is { State: not "unavailable" });

@@ -1,0 +1,627 @@
+[
+ {
+  "entity_id": "lock.model_3_lock",
+  "state": "locked",
+  "attributes": {
+   "supported_features": 0,
+   "friendly_name": "Model 3 lock"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "lock.model_3_charge_cable_lock",
+  "state": "locked",
+  "attributes": {
+   "supported_features": 0,
+   "friendly_name": "Model 3 charge cable lock"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "climate.model_3_climate",
+  "state": "heat_cool",
+  "attributes": {
+   "hvac_modes": [
+    "heat_cool",
+    "off"
+   ],
+   "temperature_unit": "°F",
+   "min_temp": 59,
+   "max_temp": 82.5,
+   "preset_modes": [
+    "off",
+    "keep",
+    "dog",
+    "camp"
+   ],
+   "current_temperature": 64,
+   "temperature": 70,
+   "preset_mode": "dog",
+   "supported_features": 401,
+   "friendly_name": "Model 3 climate"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "switch.model_3_defrost",
+  "state": "off",
+  "attributes": {
+   "device_class": "switch",
+   "friendly_name": "Model 3 defrost"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "switch.model_3_sentry_mode",
+  "state": "on",
+  "attributes": {
+   "device_class": "switch",
+   "friendly_name": "Model 3 sentry mode"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "switch.model_3_charge",
+  "state": "on",
+  "attributes": {
+   "device_class": "switch",
+   "friendly_name": "Model 3 charge"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "switch.model_3_auto_seat_climate_left",
+  "state": "on",
+  "attributes": {
+   "device_class": "switch",
+   "friendly_name": "Model 3 auto seat climate left"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "switch.model_3_auto_seat_climate_right",
+  "state": "off",
+  "attributes": {
+   "device_class": "switch",
+   "friendly_name": "Model 3 auto seat climate right"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "switch.model_3_auto_steering_wheel_heater",
+  "state": "off",
+  "attributes": {
+   "device_class": "switch",
+   "friendly_name": "Model 3 auto steering wheel heater"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "number.model_3_charge_limit",
+  "state": "90",
+  "attributes": {
+   "min": 50,
+   "max": 100,
+   "step": 1,
+   "unit_of_measurement": "%",
+   "friendly_name": "Model 3 charge limit"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "number.model_3_charge_current",
+  "state": "32",
+  "attributes": {
+   "min": 0,
+   "max": 48,
+   "step": 1,
+   "unit_of_measurement": "A",
+   "friendly_name": "Model 3 charge current"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "cover.model_3_windows",
+  "state": "closed",
+  "attributes": {
+   "device_class": "window",
+   "supported_features": 3,
+   "friendly_name": "Model 3 windows"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "cover.model_3_frunk",
+  "state": "closed",
+  "attributes": {
+   "device_class": "door",
+   "supported_features": 1,
+   "friendly_name": "Model 3 frunk"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "cover.model_3_trunk",
+  "state": "open",
+  "attributes": {
+   "device_class": "door",
+   "supported_features": 3,
+   "friendly_name": "Model 3 trunk"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "cover.model_3_charge_port_door",
+  "state": "open",
+  "attributes": {
+   "device_class": "door",
+   "supported_features": 3,
+   "friendly_name": "Model 3 charge port door"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_battery_level",
+  "state": "64.6",
+  "attributes": {
+   "unit_of_measurement": "%",
+   "device_class": "battery",
+   "friendly_name": "Model 3 battery level"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_battery_range",
+  "state": "180.42",
+  "attributes": {
+   "unit_of_measurement": "mi",
+   "device_class": "distance",
+   "friendly_name": "Model 3 battery range"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_charging",
+  "state": "charging",
+  "attributes": {
+   "device_class": "enum",
+   "options": [
+    "starting",
+    "charging",
+    "stopped",
+    "complete",
+    "disconnected",
+    "no_power"
+   ],
+   "friendly_name": "Model 3 charging"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_charger_power",
+  "state": "7.6",
+  "attributes": {
+   "unit_of_measurement": "kW",
+   "device_class": "power",
+   "friendly_name": "Model 3 charger power"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_charge_energy_added",
+  "state": "12.5",
+  "attributes": {
+   "unit_of_measurement": "kWh",
+   "device_class": "energy",
+   "friendly_name": "Model 3 charge energy added"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_time_to_full_charge",
+  "state": "2026-12-05T06:30:00+00:00",
+  "attributes": {
+   "device_class": "timestamp",
+   "friendly_name": "Model 3 time to full charge"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_inside_temperature",
+  "state": "64.04",
+  "attributes": {
+   "unit_of_measurement": "°F",
+   "device_class": "temperature",
+   "friendly_name": "Model 3 inside temperature"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "sensor.model_3_outside_temperature",
+  "state": "41",
+  "attributes": {
+   "unit_of_measurement": "°F",
+   "device_class": "temperature",
+   "friendly_name": "Model 3 outside temperature"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "binary_sensor.model_3_status",
+  "state": "on",
+  "attributes": {
+   "device_class": "connectivity",
+   "friendly_name": "Model 3 status"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "binary_sensor.model_3_charge_cable",
+  "state": "on",
+  "attributes": {
+   "device_class": "connectivity",
+   "friendly_name": "Model 3 charge cable"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "binary_sensor.model_3_front_driver_door",
+  "state": "off",
+  "attributes": {
+   "device_class": "door",
+   "friendly_name": "Model 3 front driver door"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "binary_sensor.model_3_rear_passenger_door",
+  "state": "on",
+  "attributes": {
+   "device_class": "door",
+   "friendly_name": "Model 3 rear passenger door"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "binary_sensor.model_3_rear_driver_window",
+  "state": "on",
+  "attributes": {
+   "device_class": "window",
+   "friendly_name": "Model 3 rear driver window"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "device_tracker.model_3_location",
+  "state": "home",
+  "attributes": {
+   "source_type": "gps",
+   "friendly_name": "Model 3 location"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "media_player.model_3_media_player",
+  "state": "playing",
+  "attributes": {
+   "volume_level": 0.25,
+   "media_title": "Morning Show",
+   "media_artist": "",
+   "source": "Radio",
+   "supported_features": 16437,
+   "friendly_name": "Model 3 media player"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "update.model_3_update",
+  "state": "off",
+  "attributes": {
+   "installed_version": "2026.44.1",
+   "latest_version": "2026.44.1",
+   "friendly_name": "Model 3 update"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "button.model_3_wake",
+  "state": "unknown",
+  "attributes": {
+   "friendly_name": "Model 3 wake"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "button.model_3_flash_lights",
+  "state": "unknown",
+  "attributes": {
+   "friendly_name": "Model 3 flash lights"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "button.model_3_honk_horn",
+  "state": "unknown",
+  "attributes": {
+   "friendly_name": "Model 3 honk horn"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "button.model_3_homelink",
+  "state": "unknown",
+  "attributes": {
+   "friendly_name": "Model 3 homelink"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "select.model_3_seat_heater_front_left",
+  "state": "medium",
+  "attributes": {
+   "options": [
+    "off",
+    "low",
+    "medium",
+    "high"
+   ],
+   "friendly_name": "Model 3 seat heater front left"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "select.model_3_seat_heater_front_right",
+  "state": "off",
+  "attributes": {
+   "options": [
+    "off",
+    "low",
+    "medium",
+    "high"
+   ],
+   "friendly_name": "Model 3 seat heater front right"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ },
+ {
+  "entity_id": "select.model_3_steering_wheel_heater",
+  "state": "high",
+  "attributes": {
+   "options": [
+    "off",
+    "low",
+    "high"
+   ],
+   "friendly_name": "Model 3 steering wheel heater"
+  },
+  "last_changed": "2026-12-05T05:00:00.000000+00:00",
+  "last_updated": "2026-12-05T05:00:00.000000+00:00",
+  "context": {
+   "id": "01JTESLACONTEXT00000000000",
+   "parent_id": null,
+   "user_id": null
+  }
+ }
+]

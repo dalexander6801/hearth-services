@@ -30,6 +30,98 @@ public class DomainRulesTests
         after.CurrentF.ShouldBe(68);
     }
 
+    private static readonly HeatLevel[] Levels = [HeatLevel.Off, HeatLevel.Low, HeatLevel.High];
+
+    private static CarState Car(bool pluggedIn = true) => CarState.None with
+    {
+        Present = true,
+        PluggedIn = pluggedIn,
+        Charging = CarCharging.Stopped,
+        ChargeAmps = 16,
+        ChargeAmpsMax = 32,
+        FrunkOpen = false,
+        TrunkOpen = false,
+        Heaters = [new CarHeater("steering-wheel", "Steering wheel", HeatLevel.Off, Levels, true)],
+        Media = new CarMedia(false, null, null, null, 20),
+        Problem = "Asleep",
+    };
+
+    [Fact]
+    public void A_car_read_again_is_equal_and_every_field_counts()
+    {
+        var car = Car() with { Open = ["Trunk"], Actions = [CarAction.Honk] };
+        var again = car with
+        {
+            Heaters = [.. car.Heaters.Select(h => h with { Levels = [.. h.Levels] })],
+            Open = ["Trunk"],
+            Actions = [CarAction.Honk],
+        };
+        again.ShouldBe(car);
+
+        // Every property, changed on its own, makes it a different car.
+        var other = CarState.None with { Present = false, Name = "Other", Awake = true, Locked = true, BatteryPercent = 1, RangeMiles = 1, Charging = CarCharging.Complete, PluggedIn = false, ChargerKw = 1, EnergyAddedKwh = 1, FullAt = DateTimeOffset.UnixEpoch, ChargeLimit = 99, ChargeAmps = 1, ChargeAmpsMax = 1, ClimateOn = true, Keeper = CarKeeper.Camp, TargetF = 60, InsideF = 1, OutsideF = 1, Defrost = true, Heaters = [], Sentry = true, FrunkOpen = true, TrunkOpen = null, ChargePortOpen = false, WindowsOpen = true, Open = [], Location = "Away", Media = null, Actions = [], SoftwareVersion = "1", Problem = "No" };
+        foreach (var property in typeof(CarState).GetProperties().Where(p => p.CanWrite))
+        {
+            var changed = car with { };
+            property.SetValue(changed, property.GetValue(other));
+            changed.ShouldNotBe(car, property.Name);
+        }
+    }
+
+    [Theory]
+    [InlineData(70.4, 70)]
+    [InlineData(40, 59)]
+    [InlineData(90, 82)]
+    public void A_car_target_is_whole_degrees_inside_teslas_range(double asked, double expected) =>
+        CarState.NormalizeTarget(asked).ShouldBe(expected);
+
+    [Fact]
+    public void Charge_limit_and_current_stay_inside_what_the_car_takes()
+    {
+        CarState.NormalizeChargeLimit(30).ShouldBe(50);
+        CarState.NormalizeChargeLimit(120).ShouldBe(100);
+        CarState.NormalizeChargeAmps(1, 32).ShouldBe(5);
+        CarState.NormalizeChargeAmps(40, 32).ShouldBe(32);
+    }
+
+    [Fact]
+    public void A_keeper_or_defrost_turns_the_climate_on_and_turning_it_off_ends_both()
+    {
+        var dog = Car().With(new CarCommand(Keeper: CarKeeper.Dog, Defrost: true));
+        dog.ClimateOn.ShouldBeTrue();
+        dog.Problem.ShouldBeNull();
+
+        var off = dog.With(new CarCommand(Climate: false));
+        off.ShouldBe(dog with { ClimateOn = false, Keeper = CarKeeper.Off, Defrost = false });
+    }
+
+    [Fact]
+    public void Charging_starts_only_when_plugged_in_and_the_frunk_only_opens()
+    {
+        Car().With(new CarCommand(Charging: true)).Charging.ShouldBe(CarCharging.Starting);
+        Car(pluggedIn: false).With(new CarCommand(Charging: true)).Charging.ShouldBe(CarCharging.Stopped);
+
+        var opened = Car().With(new CarCommand(FrunkOpen: true, TrunkOpen: true, ChargeAmps: 50, Volume: 140, Playing: true));
+        opened.FrunkOpen.ShouldBe(true);
+        opened.TrunkOpen.ShouldBe(true);
+        opened.ChargeAmps.ShouldBe(32);
+        opened.Media.ShouldBe(new CarMedia(true, null, null, null, 100));
+        opened.With(new CarCommand(FrunkOpen: false)).FrunkOpen.ShouldBe(true);
+        // A car that can't say about its windows gets no prediction for them.
+        Car().With(new CarCommand(WindowsOpen: true)).WindowsOpen.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_heater_level_turns_its_auto_off_and_a_level_it_lacks_is_ignored()
+    {
+        var car = Car();
+
+        car.With("steering-wheel", new CarHeaterCommand(Level: HeatLevel.High)).Heaters[0].ShouldBe(car.Heaters[0] with { Level = HeatLevel.High, Auto = false });
+        car.With("steering-wheel", new CarHeaterCommand(Level: HeatLevel.Medium)).Heaters[0].ShouldBe(car.Heaters[0]);
+        car.With("steering-wheel", new CarHeaterCommand(Auto: false)).Heaters[0].Auto.ShouldBe(false);
+        car.With("seat-front-left", new CarHeaterCommand(Level: HeatLevel.High)).Heaters.ShouldBe(car.Heaters);
+    }
+
     private static CalendarEvent Event(string calendar, string title, int day, int hour, bool allDay = false) =>
         new($"{calendar}:{title}:{day}", title, new DateTimeOffset(2026, 12, day, hour, 0, 0, TimeSpan.Zero), new DateTimeOffset(2026, 12, day, hour + 1, 0, 0, TimeSpan.Zero), allDay, null, calendar);
 

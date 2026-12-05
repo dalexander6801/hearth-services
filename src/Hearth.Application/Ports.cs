@@ -119,6 +119,20 @@ public interface IClimateProvider
     Task SetTargetAsync(double targetF, CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// The car. Each command returns false when there is no car (or no such heater or action), and otherwise once the car
+/// has answered; a car that refuses says why in <see cref="CarState.Problem"/>, through the state. An asleep car is
+/// woken first, which can take a while.
+/// </summary>
+public interface ICarProvider
+{
+    Task<bool> SetAsync(CarCommand command, CancellationToken cancellationToken);
+
+    Task<bool> SetHeaterAsync(string heaterId, CarHeaterCommand command, CancellationToken cancellationToken);
+
+    Task<bool> RunAsync(CarAction action, CancellationToken cancellationToken);
+}
+
 /// <summary>A still image, fetched by the server so the camera's credentials never reach the browser.</summary>
 public sealed record CameraImage(byte[] Content, string ContentType);
 

@@ -19,6 +19,7 @@ public sealed record HomeState(
     NewsState News,
     ClimateState Climate,
     DoorState Door,
+    CarState Car,
     TimersState Timers,
     RoutinesState Routines,
     SystemState System)
@@ -34,6 +35,7 @@ public sealed record HomeState(
         new NewsState([], DateTimeOffset.UnixEpoch),
         new ClimateState(0, 0, ClimateMode.Off, ClimateAction.Idle),
         new DoorState(null, null, null),
+        CarState.None,
         new TimersState([]),
         new RoutinesState([]),
         new SystemState("", []));
@@ -420,6 +422,260 @@ public sealed record ClimateState(double CurrentF, double TargetF, ClimateMode M
 public enum DoorEventKind { Person, Motion, Ring }
 
 public sealed record DoorState(DoorEventKind? LastEventKind, DateTimeOffset? LastEventAt, string? SnapshotUrl);
+
+// Car: a Tesla, through Home Assistant's Tesla Fleet integration. Temperatures are in °F and
+// distances in miles, whatever units Home Assistant uses.
+
+public enum CarCharging { Disconnected, Stopped, Starting, Charging, Complete, NoPower }
+
+public enum HeatLevel { Off, Low, Medium, High }
+
+/// <summary>What the climate does while the car is parked: Tesla's Keep, Dog and Camp modes.</summary>
+public enum CarKeeper { Off, Keep, Dog, Camp }
+
+/// <summary>One-off things the car does; nothing about them stays in <see cref="CarState"/>.</summary>
+public enum CarAction { Wake, FlashLights, Honk, Boombox, Homelink, KeylessDriving, UnlockChargeCable, NextTrack, PreviousTrack }
+
+/// <param name="Id">One of <c>seat-front-left</c>, <c>seat-front-right</c>, <c>seat-rear-left</c>, <c>seat-rear-center</c>, <c>seat-rear-right</c>, <c>steering-wheel</c>.</param>
+/// <param name="Levels">The levels this heater has; the steering wheel has no Medium.</param>
+/// <param name="Auto">Whether the car sets this heater by itself; null when it can't.</param>
+public sealed record CarHeater(string Id, string Name, HeatLevel Level, IReadOnlyList<HeatLevel> Levels, bool? Auto)
+{
+    /// <summary>Equal when every field is, the levels compared item by item.</summary>
+    public bool Equals(CarHeater? other) =>
+        other is not null && Id == other.Id && Name == other.Name && Level == other.Level && Auto == other.Auto && Levels.SequenceEqual(other.Levels);
+
+    public override int GetHashCode() => HashCode.Combine(Id, Level, Auto);
+}
+
+/// <param name="Title">Null when the car says nothing about what plays.</param>
+/// <param name="Source">Where it plays from, such as "Spotify".</param>
+/// <param name="Volume">0 to 100.</param>
+public sealed record CarMedia(bool Playing, string? Title, string? Artist, string? Source, int Volume);
+
+/// <param name="Present">There is a car: false shows no Car page.</param>
+/// <param name="Awake">Online. An asleep car still shows what it last reported, and wakes for a command.</param>
+/// <param name="ChargeAmps">What the car asks of the charger; null when it doesn't say.</param>
+/// <param name="ChargeAmpsMax">The most the charger takes; <see cref="ChargeAmps"/> is from <see cref="MinChargeAmps"/> to this.</param>
+/// <param name="FullAt">When charging will reach the limit; null while not charging.</param>
+/// <param name="FrunkOpen">Null when the car doesn't say. The frunk only opens from here; it is closed by hand.</param>
+/// <param name="Open">Doors and windows that are open, by name, such as "Rear passenger door".</param>
+/// <param name="Location">"Home", "Away" or the name of the zone it is in; never a position.</param>
+/// <param name="Actions">The <see cref="CarAction"/>s this car offers.</param>
+/// <param name="Problem">Why the last command failed, in the car's words; cleared by the next command that works.</param>
+public sealed record CarState(
+    bool Present,
+    string Name,
+    bool Awake,
+    bool Locked,
+    int? BatteryPercent,
+    double? RangeMiles,
+    CarCharging Charging,
+    bool PluggedIn,
+    double? ChargerKw,
+    double? EnergyAddedKwh,
+    DateTimeOffset? FullAt,
+    int ChargeLimit,
+    int? ChargeAmps,
+    int ChargeAmpsMax,
+    bool ClimateOn,
+    CarKeeper Keeper,
+    double TargetF,
+    double? InsideF,
+    double? OutsideF,
+    bool Defrost,
+    IReadOnlyList<CarHeater> Heaters,
+    bool Sentry,
+    bool? FrunkOpen,
+    bool? TrunkOpen,
+    bool? ChargePortOpen,
+    bool? WindowsOpen,
+    IReadOnlyList<string> Open,
+    string? Location,
+    CarMedia? Media,
+    IReadOnlyList<CarAction> Actions,
+    string? SoftwareVersion,
+    string? Problem)
+{
+    public const int MinChargeLimit = 50;
+    public const int MaxChargeLimit = 100;
+    public const int MinChargeAmps = 5;
+
+    /// <summary>Tesla's cabin range, 15 °C to 28 °C.</summary>
+    public const double MinTargetF = 59;
+    public const double MaxTargetF = 82;
+
+    /// <summary>
+    /// Equal when every field is, the lists compared item by item, so a car read again unchanged is not a change
+    /// (Home Assistant reports every entity in the house, and each report reads the car again). A new field must be
+    /// added here too; <c>DomainRulesTests</c> checks that every field counts.
+    /// </summary>
+    public bool Equals(CarState? other) =>
+        other is not null
+        && Present == other.Present && Name == other.Name && Awake == other.Awake && Locked == other.Locked
+        && BatteryPercent == other.BatteryPercent && Nullable.Equals(RangeMiles, other.RangeMiles) && Charging == other.Charging
+        && PluggedIn == other.PluggedIn && Nullable.Equals(ChargerKw, other.ChargerKw) && Nullable.Equals(EnergyAddedKwh, other.EnergyAddedKwh)
+        && FullAt == other.FullAt && ChargeLimit == other.ChargeLimit && ChargeAmps == other.ChargeAmps && ChargeAmpsMax == other.ChargeAmpsMax
+        && ClimateOn == other.ClimateOn && Keeper == other.Keeper && TargetF.Equals(other.TargetF)
+        && Nullable.Equals(InsideF, other.InsideF) && Nullable.Equals(OutsideF, other.OutsideF) && Defrost == other.Defrost
+        && Heaters.SequenceEqual(other.Heaters) && Sentry == other.Sentry && FrunkOpen == other.FrunkOpen && TrunkOpen == other.TrunkOpen
+        && ChargePortOpen == other.ChargePortOpen && WindowsOpen == other.WindowsOpen && Open.SequenceEqual(other.Open)
+        && Location == other.Location && Media == other.Media && Actions.SequenceEqual(other.Actions)
+        && SoftwareVersion == other.SoftwareVersion && Problem == other.Problem;
+
+    public override int GetHashCode() => HashCode.Combine(Name, Locked, BatteryPercent, Charging, ClimateOn, Problem);
+
+    /// <summary>No car: the panel shows no Car page.</summary>
+    public static CarState None { get; } = new(
+        false, "", false, false, null, null, CarCharging.Disconnected, false, null, null, null, MinChargeLimit, null, 0,
+        false, CarKeeper.Off, 70, null, null, false, [], false, null, null, null, null, [], null, null, [], null, null);
+
+    public static int NormalizeChargeLimit(int percent) => Math.Clamp(percent, MinChargeLimit, MaxChargeLimit);
+
+    public static int NormalizeChargeAmps(int amps, int max) => Math.Clamp(amps, MinChargeAmps, Math.Max(MinChargeAmps, max));
+
+    /// <summary>A target the car takes: whole degrees, inside the range.</summary>
+    public static double NormalizeTarget(double targetF) => Math.Clamp(Math.Round(targetF), MinTargetF, MaxTargetF);
+
+    /// <summary>
+    /// This state as the car will have it once <paramref name="command"/> is done, as the panel predicts it. A keeper
+    /// or defrost turns the climate on; turning the climate off ends both. Charging only starts when plugged in.
+    /// </summary>
+    public CarState With(CarCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        var next = this with { Problem = null };
+        if (command.Locked is { } locked)
+        {
+            next = next with { Locked = locked };
+        }
+
+        if (command.Climate is { } climate)
+        {
+            next = climate ? next with { ClimateOn = true } : next with { ClimateOn = false, Keeper = CarKeeper.Off, Defrost = false };
+        }
+
+        if (command.Keeper is { } keeper)
+        {
+            next = next with { Keeper = keeper, ClimateOn = keeper != CarKeeper.Off || next.ClimateOn };
+        }
+
+        if (command.TargetF is { } target)
+        {
+            next = next with { TargetF = NormalizeTarget(target) };
+        }
+
+        if (command.Defrost is { } defrost)
+        {
+            next = next with { Defrost = defrost, ClimateOn = defrost || next.ClimateOn };
+        }
+
+        if (command.Sentry is { } sentry)
+        {
+            next = next with { Sentry = sentry };
+        }
+
+        if (command.Charging is { } charging && PluggedIn)
+        {
+            next = next with { Charging = charging ? CarCharging.Starting : CarCharging.Stopped };
+        }
+
+        if (command.ChargeLimit is { } limit)
+        {
+            next = next with { ChargeLimit = NormalizeChargeLimit(limit) };
+        }
+
+        if (command.ChargeAmps is { } amps && ChargeAmps is not null)
+        {
+            next = next with { ChargeAmps = NormalizeChargeAmps(amps, ChargeAmpsMax) };
+        }
+
+        if (command.FrunkOpen == true && FrunkOpen is not null)
+        {
+            next = next with { FrunkOpen = true };
+        }
+
+        if (command.TrunkOpen is { } trunk && TrunkOpen is not null)
+        {
+            next = next with { TrunkOpen = trunk };
+        }
+
+        if (command.ChargePortOpen is { } port && ChargePortOpen is not null)
+        {
+            next = next with { ChargePortOpen = port };
+        }
+
+        if (command.WindowsOpen is { } windows && WindowsOpen is not null)
+        {
+            next = next with { WindowsOpen = windows };
+        }
+
+        if (Media is { } media)
+        {
+            if (command.Volume is { } volume)
+            {
+                media = media with { Volume = MediaState.NormalizeVolume(volume) };
+            }
+
+            if (command.Playing is { } playing)
+            {
+                media = media with { Playing = playing };
+            }
+
+            next = next with { Media = media };
+        }
+
+        return next;
+    }
+
+    /// <summary>This state with one heater changed. Choosing a level turns its Auto off, as in the car.</summary>
+    public CarState With(string heaterId, CarHeaterCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return this with
+        {
+            Problem = null,
+            Heaters = [.. Heaters.Select(heater =>
+            {
+                if (heater.Id != heaterId)
+                {
+                    return heater;
+                }
+
+                if (command.Level is { } level && heater.Levels.Contains(level))
+                {
+                    heater = heater with { Level = level, Auto = heater.Auto is null ? null : false };
+                }
+
+                return command.Auto is { } auto && heater.Auto is not null ? heater with { Auto = auto } : heater;
+            })],
+        };
+    }
+}
+
+/// <summary>
+/// Any subset; fields left null are not changed. Each field is one command to the car, sent in this order. The frunk
+/// only opens (<c>FrunkOpen = false</c> is ignored); <c>WindowsOpen</c> vents or closes all the windows together.
+/// </summary>
+public sealed record CarCommand(
+    bool? Locked = null,
+    bool? Climate = null,
+    CarKeeper? Keeper = null,
+    double? TargetF = null,
+    bool? Defrost = null,
+    bool? Sentry = null,
+    bool? Charging = null,
+    int? ChargeLimit = null,
+    int? ChargeAmps = null,
+    bool? FrunkOpen = null,
+    bool? TrunkOpen = null,
+    bool? ChargePortOpen = null,
+    bool? WindowsOpen = null,
+    int? Volume = null,
+    bool? Playing = null);
+
+/// <summary>One heater: a level, or whether the car sets it by itself.</summary>
+public sealed record CarHeaterCommand(HeatLevel? Level = null, bool? Auto = null);
 
 // Timers and routines
 
