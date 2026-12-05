@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Hearth.Application;
 using Hearth.Domain;
@@ -12,10 +13,39 @@ public interface IHomeClient
     Task SliceChanged(string name, object value);
 }
 
-/// <summary>The realtime channel: a panel asks for the whole state once, then receives each slice as it changes.</summary>
-public sealed class HomeHub(StateStore store) : Hub<IHomeClient>
+/// <summary>
+/// The realtime channel: a panel asks for the whole state once, then receives each slice as it changes. Camera live
+/// view is set up here too: <see cref="GetLiveConfig"/>, then <see cref="WatchLive"/> with the panel's offer,
+/// streaming the camera's side until the panel stops it, and <see cref="AddLiveCandidate"/> for each of the panel's
+/// candidates.
+/// </summary>
+public sealed class HomeHub(StateStore store, ICameras cameras) : Hub<IHomeClient>
 {
+    /// <summary>An offer is a few kilobytes of SDP; this is well past any of them and inside SignalR's message limit.</summary>
+    private const int MaxSdpLength = 24 * 1024;
+
     public HomeState GetState() => store.Current;
+
+    public Task<LiveConfig?> GetLiveConfig(string cameraId) => cameras.LiveConfigAsync(cameraId, Context.ConnectionAborted);
+
+    public async IAsyncEnumerable<LiveSignal> WatchLive(string cameraId, string offer, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(offer) || offer.Length > MaxSdpLength)
+        {
+            yield return new LiveSignal(LiveSignalKind.Error, Error: "The offer was empty or too long.");
+            yield break;
+        }
+
+        await foreach (var signal in cameras.LiveAsync(cameraId, offer, cancellationToken))
+        {
+            yield return signal;
+        }
+    }
+
+    public Task<bool> AddLiveCandidate(string cameraId, string sessionId, IceCandidate candidate) =>
+        candidate is null || string.IsNullOrWhiteSpace(sessionId) || candidate.Candidate.Length > MaxSdpLength
+            ? Task.FromResult(false)
+            : cameras.LiveCandidateAsync(cameraId, sessionId, candidate, Context.ConnectionAborted);
 }
 
 /// <summary>

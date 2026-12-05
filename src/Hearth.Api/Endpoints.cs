@@ -270,6 +270,19 @@ public static class Endpoints
             return Results.File(image.Content, image.ContentType);
         });
 
+        // Each camera's picture (CameraState.SnapshotUrl), the same way.
+        app.MapGet("/api/cameras/{id}/snapshot", async (string id, ICameras cameras, HttpContext context, CancellationToken ct) =>
+        {
+            if (await cameras.SnapshotAsync(id, ct) is not { } image)
+            {
+                return Results.NotFound();
+            }
+
+            context.Response.Headers.CacheControl = "private, max-age=60";
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+            return Results.File(image.Content, image.ContentType);
+        });
+
         app.MapGet("/healthz", () => Results.Ok());
     }
 

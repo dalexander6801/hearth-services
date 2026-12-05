@@ -180,6 +180,62 @@ public class HomeAssistantMapperTests
             .ShouldBe((IntegrationStatus.Degraded, "No Tuya plugs in Home Assistant: add the Tuya integration there"));
     }
 
+    // --- Cameras ---
+
+    [Fact]
+    public void Every_ring_camera_is_listed_the_doorbell_first_with_its_own_last_event_and_still()
+    {
+        var cameras = HomeAssistantMapper.Cameras(Home());
+
+        cameras.Select(c => c.State).ShouldBe(
+        [
+            new CameraState("dev-front-door", "Front door", DoorEventKind.Motion, FrontDoorMotion, "/api/cameras/dev-front-door/snapshot?v=7412345678901234567", true, true),
+            // No recording yet: no still, but live view still works.
+            new CameraState("dev-back-yard", "Back yard", DoorEventKind.Motion, new DateTimeOffset(2026, 12, 3, 14, 30, 0, TimeSpan.Zero), null, true, true),
+        ]);
+        cameras[0].LiveEntityId.ShouldBe("camera.front_door_live_view");
+        cameras[0].StillEntityId.ShouldBe("camera.front_door_live_view");
+        cameras[1].StillEntityId.ShouldBeNull();
+        HomeAssistantMapper.CamerasHealth(cameras).ShouldBe((IntegrationStatus.Ok, "2 cameras"));
+    }
+
+    [Fact]
+    public void An_unavailable_camera_is_offline_with_no_live_view()
+    {
+        var home = Home();
+        foreach (var entity in home.Entities.Values.Where(e => e.DeviceId == "dev-back-yard"))
+        {
+            home = With(home, entity.EntityId, "unavailable");
+        }
+
+        var cameras = HomeAssistantMapper.Cameras(home);
+
+        var backYard = cameras.Single(c => c.State.Id == "dev-back-yard");
+        backYard.State.Live.ShouldBeFalse();
+        backYard.State.Online.ShouldBeFalse();
+        backYard.LiveEntityId.ShouldBeNull();
+        HomeAssistantMapper.CamerasHealth(cameras).ShouldBe((IntegrationStatus.Degraded, "Unavailable in Home Assistant: Back yard"));
+    }
+
+    [Fact]
+    public void Without_ring_there_are_no_cameras()
+    {
+        var cameras = HomeAssistantMapper.Cameras(HaSnapshot.Empty);
+
+        cameras.ShouldBeEmpty();
+        HomeAssistantMapper.CamerasHealth(cameras).ShouldBe((IntegrationStatus.Degraded, "No Ring cameras in Home Assistant: add the Ring integration there"));
+    }
+
+    [Fact]
+    public void A_camera_list_read_again_is_equal()
+    {
+        var first = new CamerasState([.. HomeAssistantMapper.Cameras(Home()).Select(c => c.State)]);
+        var again = new CamerasState([.. HomeAssistantMapper.Cameras(Home()).Select(c => c.State)]);
+
+        again.ShouldBe(first);
+        again.ShouldNotBe(new CamerasState([.. first.Cameras.Take(1)]));
+    }
+
     // --- Front door ---
 
     [Fact]

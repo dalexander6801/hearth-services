@@ -90,7 +90,8 @@ public class StateStoreTests
                 int i => i + 1,
                 double d => d + 1,
                 string s => s + "x",
-                System.Collections.IEnumerable when type.IsGenericType => Array.CreateInstance(type.GetGenericArguments()[0], 0),
+                // One more or one fewer item: a slice with value equality on its list sees a fresh empty list as equal.
+                System.Collections.IEnumerable items when type.IsGenericType => Array.CreateInstance(type.GetGenericArguments()[0], items.GetEnumerator().MoveNext() ? 0 : 1),
                 null when Nullable.GetUnderlyingType(type) is { IsEnum: true } e => Enum.GetValues(e).GetValue(0),
                 _ => null,
             };

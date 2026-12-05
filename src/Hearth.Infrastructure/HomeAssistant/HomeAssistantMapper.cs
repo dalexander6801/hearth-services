@@ -15,6 +15,10 @@ internal enum DoorbellPresence { NotFound, Unavailable, Available }
 /// <param name="CameraEntityId">The camera whose still <see cref="DoorState.SnapshotUrl"/> serves; null when there is none to show.</param>
 internal sealed record DoorReport(DoorState State, string? CameraEntityId, DoorbellPresence Presence);
 
+/// <param name="LiveEntityId">The camera entity that streams; null when it has none.</param>
+/// <param name="StillEntityId">The camera entity whose still <see cref="CameraState.SnapshotUrl"/> serves; null when there is none to show.</param>
+internal sealed record CameraEntry(CameraState State, string? LiveEntityId, string? StillEntityId);
+
 /// <summary>
 /// Home Assistant's WebSocket answers, read into Hearth's records. Pure: no I/O, no clock. Formats are those of
 /// <c>config/entity_registry/list</c>, <c>config/device_registry/list</c>, <c>get_states</c> and the
@@ -236,12 +240,7 @@ internal static class HomeAssistantMapper
     /// </summary>
     public static DoorReport Door(HaSnapshot snapshot, string? doorbell)
     {
-        var ring = snapshot.Entities.Values
-            .Where(e => e.Platform == RingPlatform && e.DeviceId is not null && !e.Hidden)
-            .GroupBy(e => e.DeviceId!, StringComparer.Ordinal)
-            .Select(g => (Name: snapshot.Devices.GetValueOrDefault(g.Key)?.Name ?? g.Key, Entities: g.ToList()))
-            .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        var ring = RingDevices(snapshot);
 
         var device = string.IsNullOrWhiteSpace(doorbell)
             ? ring.FirstOrDefault(d => Find(d.Entities, "event", RingDing) is not null)
@@ -251,9 +250,71 @@ internal static class HomeAssistantMapper
             return new DoorReport(new DoorState(null, null, null), null, DoorbellPresence.NotFound);
         }
 
+        var (kind, at) = LastEvent(snapshot, device.Entities);
+        var reachable = device.Entities.Any(e => snapshot.StateOf(e.EntityId) is { State: not "unavailable" });
+        var camera = Find(device.Entities, "camera", RingLiveView) ?? Find(device.Entities, "camera", RingLastRecording);
+        var version = SnapshotVersion(snapshot.StateOf(camera?.EntityId), at);
+        return new DoorReport(
+            new DoorState(kind, at, version is null ? null : DoorSnapshot.Url(version)),
+            version is null ? null : camera!.EntityId,
+            reachable ? DoorbellPresence.Available : DoorbellPresence.Unavailable);
+    }
+
+    // --- Cameras ---
+
+    /// <summary>
+    /// Every Ring device with a camera, doorbells first, then by name. Each one's still is the latest recording's,
+    /// as for the front door; it streams when it has a live-view camera that Home Assistant can reach.
+    /// </summary>
+    public static IReadOnlyList<CameraEntry> Cameras(HaSnapshot snapshot) =>
+        [.. RingDevices(snapshot)
+            .Select(device => (Device: device, Live: Find(device.Entities, "camera", RingLiveView), Recording: Find(device.Entities, "camera", RingLastRecording)))
+            .Where(d => d.Live is not null || d.Recording is not null)
+            .OrderBy(d => Find(d.Device.Entities, "event", RingDing) is null)
+            .Select(d =>
+            {
+                var (kind, at) = LastEvent(snapshot, d.Device.Entities);
+                var still = d.Live ?? d.Recording!;
+                var version = SnapshotVersion(snapshot.StateOf(still.EntityId), at);
+                var online = d.Device.Entities.Any(e => snapshot.StateOf(e.EntityId) is { State: not "unavailable" });
+                var live = d.Live is not null && snapshot.StateOf(d.Live.EntityId) is { State: not "unavailable" } ? d.Live.EntityId : null;
+                return new CameraEntry(
+                    new CameraState(d.Device.Id, d.Device.Name, kind, at, version is null ? null : CameraSnapshot.Url(d.Device.Id, version), live is not null, online),
+                    live,
+                    version is null ? null : still.EntityId);
+            })];
+
+    public static (IntegrationStatus Status, string? Detail) CamerasHealth(IReadOnlyList<CameraEntry> cameras)
+    {
+        if (cameras.Count == 0)
+        {
+            return (IntegrationStatus.Degraded, "No Ring cameras in Home Assistant: add the Ring integration there");
+        }
+
+        var offline = cameras.Where(c => !c.State.Online).Select(c => c.State.Name).ToList();
+        return offline.Count == 0
+            ? (IntegrationStatus.Ok, cameras.Count == 1 ? "1 camera" : $"{cameras.Count} cameras")
+            : (IntegrationStatus.Degraded, $"Unavailable in Home Assistant: {string.Join(", ", offline)}");
+    }
+
+    /// <summary>The Ring integration's devices, each with its entities, by name.</summary>
+    private static List<(string Id, string Name, List<HaEntity> Entities)> RingDevices(HaSnapshot snapshot) =>
+        [.. snapshot.Entities.Values
+            .Where(e => e.Platform == RingPlatform && e.DeviceId is not null && !e.Hidden)
+            .GroupBy(e => e.DeviceId!, StringComparer.Ordinal)
+            .Select(g => (Id: g.Key, Name: snapshot.Devices.GetValueOrDefault(g.Key)?.Name ?? g.Key, Entities: g.ToList()))
+            .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(d => d.Id, StringComparer.Ordinal)];
+
+    /// <summary>
+    /// A Ring device's latest press or motion: from its event entities, which only know what happened since Home
+    /// Assistant started, or from its last-activity sensor, which Ring's history fills in a little later.
+    /// </summary>
+    private static (DoorEventKind? Kind, DateTimeOffset? At) LastEvent(HaSnapshot snapshot, List<HaEntity> entities)
+    {
         DoorEventKind? kind = null;
         DateTimeOffset? at = null;
-        foreach (var (entity, eventKind) in new[] { (Find(device.Entities, "event", RingDing), DoorEventKind.Ring), (Find(device.Entities, "event", RingMotion), DoorEventKind.Motion) })
+        foreach (var (entity, eventKind) in new[] { (Find(entities, "event", RingDing), DoorEventKind.Ring), (Find(entities, "event", RingMotion), DoorEventKind.Motion) })
         {
             // An event entity's state is when it last fired; "unknown" until it ever has.
             if (Timestamp(snapshot.StateOf(entity?.EntityId)?.State) is { } fired && (at is null || fired > at))
@@ -264,7 +325,7 @@ internal static class HomeAssistantMapper
         }
 
         // Ring's history: the latest recorded event and what it was. A live view someone opened is not an event.
-        var activity = snapshot.StateOf(Find(device.Entities, "sensor", RingLastActivity)?.EntityId);
+        var activity = snapshot.StateOf(Find(entities, "sensor", RingLastActivity)?.EntityId);
         var activityKind = activity?.Attribute("category") switch
         {
             "ding" => DoorEventKind.Ring,
@@ -277,13 +338,7 @@ internal static class HomeAssistantMapper
             at = recorded;
         }
 
-        var reachable = device.Entities.Any(e => snapshot.StateOf(e.EntityId) is { State: not "unavailable" });
-        var camera = Find(device.Entities, "camera", RingLiveView) ?? Find(device.Entities, "camera", RingLastRecording);
-        var version = SnapshotVersion(snapshot.StateOf(camera?.EntityId), at);
-        return new DoorReport(
-            new DoorState(kind, at, version is null ? null : DoorSnapshot.Url(version)),
-            version is null ? null : camera!.EntityId,
-            reachable ? DoorbellPresence.Available : DoorbellPresence.Unavailable);
+        return (kind, at);
     }
 
     /// <summary>

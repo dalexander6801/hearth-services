@@ -19,6 +19,7 @@ public sealed record HomeState(
     NewsState News,
     ClimateState Climate,
     DoorState Door,
+    CamerasState Cameras,
     CarState Car,
     TimersState Timers,
     RoutinesState Routines,
@@ -35,6 +36,7 @@ public sealed record HomeState(
         new NewsState([], DateTimeOffset.UnixEpoch),
         new ClimateState(0, 0, ClimateMode.Off, ClimateAction.Idle),
         new DoorState(null, null, null),
+        new CamerasState([]),
         CarState.None,
         new TimersState([]),
         new RoutinesState([]),
@@ -422,6 +424,48 @@ public sealed record ClimateState(double CurrentF, double TargetF, ClimateMode M
 public enum DoorEventKind { Person, Motion, Ring }
 
 public sealed record DoorState(DoorEventKind? LastEventKind, DateTimeOffset? LastEventAt, string? SnapshotUrl);
+
+// Cameras: every Ring camera, the doorbell first. Live view is WebRTC between the panel and the camera;
+// Hearth only passes the offer, the answer and the network candidates between the panel and Home Assistant.
+
+/// <param name="Id">Stable while the camera stays in Home Assistant; used in the snapshot address and for live view.</param>
+/// <param name="SnapshotUrl">A still of the latest recording, from Hearth's own origin; null when there is none.</param>
+/// <param name="Live">Live view can be asked for.</param>
+/// <param name="Online">Home Assistant can reach the camera.</param>
+public sealed record CameraState(
+    string Id,
+    string Name,
+    DoorEventKind? LastEventKind,
+    DateTimeOffset? LastEventAt,
+    string? SnapshotUrl,
+    bool Live,
+    bool Online);
+
+/// <summary>The cameras, with value equality, so a list read again unchanged is not pushed again.</summary>
+public sealed record CamerasState(IReadOnlyList<CameraState> Cameras)
+{
+    public bool Equals(CamerasState? other) => other is not null && Cameras.SequenceEqual(other.Cameras);
+
+    public override int GetHashCode() => Cameras.Count;
+}
+
+/// <summary>A server the panel's WebRTC connection may use to find a way to the camera (STUN or TURN).</summary>
+public sealed record IceServer(IReadOnlyList<string> Urls, string? Username, string? Credential);
+
+/// <summary>How the panel sets up its connection for a camera's live view, before it makes its offer.</summary>
+/// <param name="DataChannel">A data channel the camera expects in the offer, by label; null for none.</param>
+public sealed record LiveConfig(IReadOnlyList<IceServer> IceServers, string? DataChannel);
+
+/// <summary>A network candidate, as the browser's <c>RTCIceCandidate.toJSON()</c> gives it.</summary>
+public sealed record IceCandidate(string Candidate, string? SdpMid, int? SdpMLineIndex, string? UsernameFragment);
+
+public enum LiveSignalKind { Session, Answer, Candidate, Error }
+
+/// <summary>
+/// What the camera's side sends during live view, in order: the session (whose id the panel's candidates
+/// carry), the answer to the panel's offer, then candidates. An error ends it.
+/// </summary>
+public sealed record LiveSignal(LiveSignalKind Kind, string? SessionId = null, string? Answer = null, IceCandidate? Candidate = null, string? Error = null);
 
 // Car: a Tesla, through Home Assistant's Tesla Fleet integration. Temperatures are in °F and
 // distances in miles, whatever units Home Assistant uses.

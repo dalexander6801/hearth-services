@@ -28,6 +28,7 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
     private readonly HomeAssistantPlugs _plugs;
     private readonly HomeAssistantDoorbell _doorbell;
     private readonly HomeAssistantCar _car;
+    private readonly HomeAssistantCameras _cameras;
 
     public HomeAssistantAdapterTests()
     {
@@ -42,6 +43,7 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
         _plugs = new HomeAssistantPlugs(_connection, _store, integrations, options);
         _doorbell = new HomeAssistantDoorbell(_connection, _store, integrations, options, TimeProvider.System, NullLogger<HomeAssistantDoorbell>.Instance);
         _car = new HomeAssistantCar(_connection, _store, integrations, options);
+        _cameras = new HomeAssistantCameras(_connection, _store, integrations, TimeProvider.System, NullLogger<HomeAssistantCameras>.Instance);
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
@@ -51,10 +53,12 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
         await _plugs.StopAsync(CancellationToken.None);
         await _doorbell.StopAsync(CancellationToken.None);
         await _car.StopAsync(CancellationToken.None);
+        await _cameras.StopAsync(CancellationToken.None);
         await _connection.StopAsync(CancellationToken.None);
         _connection.Dispose();
         _doorbell.Dispose();
         _car.Dispose();
+        _cameras.Dispose();
     }
 
     private async Task StartAsync()
@@ -62,6 +66,7 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
         await _plugs.StartAsync(Ct);
         await _doorbell.StartAsync(Ct);
         await _car.StartAsync(Ct);
+        await _cameras.StartAsync(Ct);
         await _connection.StartAsync(Ct);
     }
 
@@ -313,6 +318,137 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
         _rest.Requests.ShouldBeEmpty();
     }
 
+    // --- Cameras ---
+
+    private const string FrontDoor = "dev-front-door";
+
+    [Fact]
+    public async Task Every_camera_is_published_and_its_still_comes_from_its_own_proxy()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+
+        _store.Current.Cameras.Cameras.Select(c => c.Name).ShouldBe(["Front door", "Back yard"]);
+        Health(Integrations.Cameras).Status.ShouldBe(IntegrationStatus.Ok);
+        (await _cameras.SnapshotAsync(FrontDoor, Ct)).ShouldNotBeNull().Content.ShouldBe(FakeRest.Jpeg);
+        (await _cameras.SnapshotAsync(FrontDoor, Ct)).ShouldNotBeNull();
+        (await _cameras.SnapshotAsync("dev-back-yard", Ct)).ShouldBeNull();
+        (await _cameras.SnapshotAsync("camera.front_door_live_view", Ct)).ShouldBeNull();
+        _rest.Requests.Single().Uri.ShouldBe(new Uri("http://ha.test:8123/api/camera_proxy/camera.front_door_live_view"));
+    }
+
+    private List<JsonObject> SentOfType(string type) => [.. _homeAssistant.Sent.Where(m => m["type"]!.GetValue<string>() == type)];
+
+    [Fact]
+    public async Task Live_view_passes_the_offer_and_candidates_both_ways_and_ends_in_home_assistant()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+
+        var config = await _cameras.LiveConfigAsync(FrontDoor, Ct);
+        config.ShouldNotBeNull().IceServers.Single().Urls.ShouldBe(["stun:stun.example.test:3478"]);
+
+        var signals = new List<LiveSignal>();
+        await foreach (var signal in _cameras.LiveAsync(FrontDoor, "v=0 offer", Ct))
+        {
+            signals.Add(signal);
+            if (signal.Kind == LiveSignalKind.Session)
+            {
+                (await _cameras.LiveCandidateAsync(FrontDoor, signal.SessionId!, new IceCandidate("candidate:panel", "0", 0, null), Ct)).ShouldBeTrue();
+            }
+
+            if (signal.Kind == LiveSignalKind.Candidate)
+            {
+                break;
+            }
+        }
+
+        signals.ShouldBe(
+        [
+            new LiveSignal(LiveSignalKind.Session, SessionId: "01JSESSION"),
+            new LiveSignal(LiveSignalKind.Answer, Answer: "v=0 answer"),
+            new LiveSignal(LiveSignalKind.Candidate, Candidate: new IceCandidate("candidate:camera", null, 0, null)),
+        ]);
+        var offer = SentOfType("camera/webrtc/offer").Single();
+        offer["entity_id"]!.GetValue<string>().ShouldBe("camera.front_door_live_view");
+        offer["offer"]!.GetValue<string>().ShouldBe("v=0 offer");
+        SentOfType("camera/webrtc/candidate").Single()["candidate"]!["candidate"]!.GetValue<string>().ShouldBe("candidate:panel");
+        // Stopping watching ends the session in Home Assistant, which closes Ring's stream.
+        await EventuallyAsync(() => SentOfType("unsubscribe_events").Count == 1);
+        SentOfType("unsubscribe_events").Single()["subscription"]!.GetValue<int>().ShouldBe(offer["id"]!.GetValue<int>());
+    }
+
+    [Fact]
+    public async Task A_camera_that_cannot_start_live_view_says_why_and_that_ends_it()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+        _homeAssistant.RefuseLive = "Camera is offline";
+
+        var signals = await ToListAsync(_cameras.LiveAsync(FrontDoor, "v=0 offer", Ct));
+
+        signals.Select(s => s.Kind).ShouldBe([LiveSignalKind.Session, LiveSignalKind.Error]);
+        signals[^1].Error.ShouldBe("Camera is offline");
+    }
+
+    [Fact]
+    public async Task Losing_home_assistant_ends_live_view_with_an_error()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+        _homeAssistant.SilentLive = true;
+
+        await using var live = _cameras.LiveAsync(FrontDoor, "v=0 offer", Ct).GetAsyncEnumerator(Ct);
+        var next = live.MoveNextAsync();
+        await EventuallyAsync(() => SentOfType("camera/webrtc/offer").Count == 1);
+        _homeAssistant.Current!.Close();
+
+        (await next).ShouldBeTrue();
+        live.Current.ShouldBe(new LiveSignal(LiveSignalKind.Error, Error: "The connection to Home Assistant closed."));
+        (await live.MoveNextAsync()).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Live_view_of_an_unknown_camera_or_too_many_at_once_is_refused_without_asking_home_assistant()
+    {
+        await StartAsync();
+        await ConnectedAsync();
+        _homeAssistant.SilentLive = true;
+
+        (await ToListAsync(_cameras.LiveAsync("camera.front_door_live_view", "v=0", Ct))).Single().Kind.ShouldBe(LiveSignalKind.Error);
+        (await _cameras.LiveConfigAsync("nope", Ct)).ShouldBeNull();
+        (await _cameras.LiveCandidateAsync("nope", "s", new IceCandidate("candidate:1", null, 0, null), Ct)).ShouldBeFalse();
+
+        var open = new List<(IAsyncEnumerator<LiveSignal> Live, Task<bool> Next)>();
+        for (var i = 0; i < HomeAssistantCameras.MaxLiveViews; i++)
+        {
+            var live = _cameras.LiveAsync(FrontDoor, "v=0", Ct).GetAsyncEnumerator(Ct);
+            open.Add((live, live.MoveNextAsync().AsTask()));
+        }
+
+        await EventuallyAsync(() => SentOfType("camera/webrtc/offer").Count == HomeAssistantCameras.MaxLiveViews);
+        (await ToListAsync(_cameras.LiveAsync(FrontDoor, "v=0", Ct))).Single().Error.ShouldBe("Too many live views are open. Close one and try again.");
+        SentOfType("camera/webrtc/offer").Count.ShouldBe(HomeAssistantCameras.MaxLiveViews);
+        _homeAssistant.Current!.Close();
+        foreach (var (live, next) in open)
+        {
+            (await next).ShouldBeTrue();
+            live.Current.Kind.ShouldBe(LiveSignalKind.Error);
+            await live.DisposeAsync();
+        }
+    }
+
+    private static async Task<List<LiveSignal>> ToListAsync(IAsyncEnumerable<LiveSignal> signals)
+    {
+        var list = new List<LiveSignal>();
+        await foreach (var signal in signals)
+        {
+            list.Add(signal);
+        }
+
+        return list;
+    }
+
     // --- The car ---
 
     private List<JsonObject> ActionsSent() => [.. _homeAssistant.Sent.Where(m => m["type"]!.GetValue<string>() == "call_service")];
@@ -399,6 +535,12 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
         /// <summary>When set, every action fails with this message, as a car that refuses does.</summary>
         public volatile string? RefuseActions;
 
+        /// <summary>When set, a live view's offer gets its session, then this error, as a camera that cannot stream does.</summary>
+        public volatile string? RefuseLive;
+
+        /// <summary>A live view's offer is taken and nothing follows.</summary>
+        public volatile bool SilentLive;
+
         public FakeSocket? Current { get; private set; }
 
         public int Connections => Volatile.Read(ref _connections);
@@ -453,6 +595,8 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
                 "call_service" when RefuseActions is { } reason =>
                     Json($$$"""{"id": {{{id}}}, "type": "result", "success": false, "error": {"code": "home_assistant_error", "message": {{{JsonValue.Create(reason).ToJsonString()}}}}}"""),
                 "call_service" => Result(id, """{"context": {"id": "01J0000000000000000000000"}, "response": null}"""),
+                "camera/webrtc/get_client_config" => Result(id, """{"configuration": {"iceServers": [{"urls": "stun:stun.example.test:3478"}]}}"""),
+                "camera/webrtc/offer" or "camera/webrtc/candidate" or "unsubscribe_events" => Result(id, "null"),
                 _ => Json($$$"""{"id": {{{id}}}, "type": "result", "success": false, "error": {"code": "unknown_command", "message": "Unknown command."}}"""),
             };
         }
@@ -471,6 +615,29 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
         /// <summary>The house's fixture and the garage's, as one list.</summary>
         private static JsonElement Merge(string house, string garage) =>
             Json(new JsonArray([.. JsonNode.Parse(HomeAssistantMapperTests.Fixture(house).GetRawText())!.AsArray().Select(n => n?.DeepClone()), .. JsonNode.Parse(HomeAssistantMapperTests.Fixture(garage).GetRawText())!.AsArray().Select(n => n?.DeepClone())]).ToJsonString());
+
+        /// <summary>What a subscription sends after its answer, under its id: for a live view's offer, as Ring does.</summary>
+        public IEnumerable<JsonElement> EventsAfter(JsonObject message)
+        {
+            if (message["type"]!.GetValue<string>() != "camera/webrtc/offer" || SilentLive)
+            {
+                yield break;
+            }
+
+            var id = message["id"]!.GetValue<int>();
+            yield return Event(id, """{"type": "session", "session_id": "01JSESSION"}""");
+            if (RefuseLive is { } reason)
+            {
+                yield return Event(id, $$$"""{"type": "error", "code": "webrtc_offer_failed", "message": {{{JsonValue.Create(reason).ToJsonString()}}}}""");
+                yield break;
+            }
+
+            yield return Event(id, """{"type": "answer", "answer": "v=0 answer"}""");
+            yield return Event(id, """{"type": "candidate", "candidate": {"candidate": "candidate:camera", "sdpMLineIndex": 0}}""");
+        }
+
+        private static JsonElement Event(int id, string @event) =>
+            Json($$$"""{"id": {{{id}}}, "type": "event", "event": {{{@event}}}}""");
 
         private static JsonElement Result(int id, string result) =>
             Json($$$"""{"id": {{{id}}}, "type": "result", "success": true, "result": {{{result}}}}""");
@@ -491,6 +658,11 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
             if (homeAssistant.Answer(copy) is { } answer)
             {
                 Push(answer);
+            }
+
+            foreach (var @event in homeAssistant.EventsAfter(copy))
+            {
+                Push(@event);
             }
 
             return Task.CompletedTask;

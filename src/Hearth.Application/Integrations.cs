@@ -26,7 +26,9 @@ public static class Integrations
 
     public static IntegrationInfo Plugs { get; } = new("plugs", "Smart plugs");
 
+    public static IntegrationInfo Cameras { get; } = new("cameras", "Ring cameras");
+
     public static IntegrationInfo Car { get; } = new("car", "Tesla");
 
-    public static IReadOnlyList<IntegrationInfo> All { get; } = [Hue, Spotify, Bluetooth, Nest, Traffic, Weather, Calendar, News, Ring, Plugs, Car];
+    public static IReadOnlyList<IntegrationInfo> All { get; } = [Hue, Spotify, Bluetooth, Nest, Traffic, Weather, Calendar, News, Ring, Cameras, Plugs, Car];
 }

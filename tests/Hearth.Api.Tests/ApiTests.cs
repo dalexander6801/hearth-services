@@ -59,7 +59,7 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         var state = await StateAsync(app.CreateClient());
 
         state.EnumerateObject().Select(p => p.Name).ShouldBe(
-            ["lights", "plugs", "media", "bluetooth", "weather", "commute", "calendar", "news", "climate", "door", "car", "timers", "routines", "system"]);
+            ["lights", "plugs", "media", "bluetooth", "weather", "commute", "calendar", "news", "climate", "door", "cameras", "car", "timers", "routines", "system"]);
         state.GetProperty("media").GetProperty("repeat").GetString().ShouldBe("off");
         state.GetProperty("media").GetProperty("disallowed").ValueKind.ShouldBe(JsonValueKind.Array);
         state.GetProperty("commute").GetProperty("routes")[0].GetProperty("path").ValueKind.ShouldBe(JsonValueKind.Array);
@@ -285,6 +285,32 @@ public sealed class ApiTests(HearthApp app) : IClassFixture<HearthApp>
         var coffee = plugs.GetProperty("plugs").EnumerateArray().Single(p => p.GetProperty("id").GetString() == "coffee-maker");
         coffee.GetProperty("on").GetBoolean().ShouldBeTrue();
         coffee.GetProperty("watts").GetDouble().ShouldBe(950);
+    }
+
+    [Fact]
+    public async Task The_stand_in_cameras_have_no_pictures_and_live_view_says_what_it_needs()
+    {
+        var client = app.CreateClient();
+        var cameras = (await StateAsync(client)).GetProperty("cameras").GetProperty("cameras");
+        cameras.EnumerateArray().Select(c => c.GetProperty("name").GetString()).ShouldBe(["Front door", "Garden", "Garage"]);
+        cameras[0].GetProperty("live").GetBoolean().ShouldBeFalse();
+        (await client.GetAsync("/api/cameras/garden/snapshot", Ct)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        await using var hub = new HubConnectionBuilder()
+            .WithUrl(new Uri(app.Server.BaseAddress, "hub/home"), options => options.HttpMessageHandlerFactory = _ => app.Server.CreateHandler())
+            .Build();
+        await hub.StartAsync(Ct);
+
+        (await hub.InvokeAsync<JsonElement>("GetLiveConfig", "garden", Ct)).ValueKind.ShouldBe(JsonValueKind.Null);
+        var signals = new List<JsonElement>();
+        await foreach (var signal in hub.StreamAsync<JsonElement>("WatchLive", "garden", "v=0", Ct))
+        {
+            signals.Add(signal);
+        }
+
+        signals.Single().GetProperty("kind").GetString().ShouldBe("error");
+        signals.Single().GetProperty("error").GetString().ShouldBe("Live view needs Home Assistant with the Ring integration.");
+        (await hub.InvokeAsync<bool>("AddLiveCandidate", "garden", "session", new { candidate = "candidate:1", sdpMid = "0", sdpMLineIndex = 0 }, Ct)).ShouldBeFalse();
     }
 
     [Fact]

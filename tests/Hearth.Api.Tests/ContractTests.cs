@@ -155,6 +155,9 @@ public sealed class ContractTests(HearthApp app) : IClassFixture<HearthApp>
 
         "door", "door.lastEventKind", "door.lastEventAt", "door.snapshotUrl",
 
+        "cameras", "cameras.cameras",
+        "cameras.cameras[].id", "cameras.cameras[].name", "cameras.cameras[].lastEventKind", "cameras.cameras[].lastEventAt", "cameras.cameras[].snapshotUrl", "cameras.cameras[].live", "cameras.cameras[].online",
+
         "car", "car.present", "car.name", "car.awake", "car.locked", "car.batteryPercent", "car.rangeMiles",
         "car.charging", "car.pluggedIn", "car.chargerKw", "car.energyAddedKwh", "car.fullAt", "car.chargeLimit", "car.chargeAmps", "car.chargeAmpsMax",
         "car.climateOn", "car.keeper", "car.targetF", "car.insideF", "car.outsideF", "car.defrost", "car.heaters",

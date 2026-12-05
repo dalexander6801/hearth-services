@@ -69,12 +69,14 @@ public static class ServiceCollectionExtensions
             services.AddHostedService(provider => provider.GetRequiredService<HomeAssistantConnection>());
             services.AddProvider<IPlugProvider, HomeAssistantPlugs>();
             services.AddProvider<IDoorCamera, HomeAssistantDoorbell>();
+            services.AddProvider<ICameras, HomeAssistantCameras>();
             services.AddProvider<ICarProvider, HomeAssistantCar>();
         }
         else
         {
             services.AddProvider<IPlugProvider, SimulatedPlugs>();
             services.AddProvider<IDoorCamera, SimulatedDoorbell>();
+            services.AddProvider<ICameras, SimulatedCameras>();
             services.AddProvider<ICarProvider, SimulatedCar>();
         }
 

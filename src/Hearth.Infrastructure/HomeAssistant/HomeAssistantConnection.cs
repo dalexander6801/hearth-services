@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
 using System.Net.Http.Json;
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Threading.Channels;
 using Hearth.Application;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -13,8 +15,8 @@ namespace Hearth.Infrastructure.HomeAssistant;
 /// The one connection to Home Assistant that the plugs, the doorbell and the car share. It keeps a live copy of
 /// the entity and device registries and of every entity's state over the WebSocket API (signed in with the
 /// long-lived token, then <c>state_changed</c> events), reconnecting with a growing pause when Home Assistant
-/// goes away. Camera stills and the plugs' commands go over the REST API. The car's commands go over the
-/// WebSocket, whose errors carry Home Assistant's own message: a car that refuses says why.
+/// goes away. Camera stills and the plugs' commands go over the REST API. The car's commands and the cameras'
+/// live view go over the WebSocket, whose errors carry Home Assistant's own message: a car that refuses says why.
 /// </summary>
 public sealed partial class HomeAssistantConnection(
     IHttpClientFactory httpClients,
@@ -89,12 +91,7 @@ public sealed partial class HomeAssistantConnection(
     /// <exception cref="HomeAssistantException">Not connected, or the action failed; the message says why, in Home Assistant's words.</exception>
     public async Task CallServiceAsync(string domain, string service, string entityId, JsonObject? data, CancellationToken cancellationToken)
     {
-        Calls calls;
-        lock (_gate)
-        {
-            calls = _calls ?? throw new HomeAssistantException("Not connected to Home Assistant.");
-        }
-
+        var calls = CurrentCalls();
         var message = new JsonObject
         {
             ["type"] = "call_service",
@@ -119,6 +116,72 @@ public sealed partial class HomeAssistantConnection(
         catch (Exception ex) when (ex is IOException or TimeoutException)
         {
             throw new HomeAssistantException("Home Assistant did not answer.", ex);
+        }
+    }
+
+    /// <summary>Sends one request over the WebSocket and gives its <c>result</c>.</summary>
+    /// <exception cref="HomeAssistantException">Not connected, no answer, or Home Assistant refused it; the message says why.</exception>
+    internal async Task<JsonElement> RequestAsync(JsonObject message, CancellationToken cancellationToken)
+    {
+        var calls = CurrentCalls();
+        try
+        {
+            return await calls.RequestAsync(message, cancellationToken);
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException)
+        {
+            throw new HomeAssistantException("Home Assistant did not answer.", ex);
+        }
+    }
+
+    /// <summary>
+    /// Sends a request that Home Assistant answers with a stream of events, such as <c>camera/webrtc/offer</c>, and
+    /// gives the events until <paramref name="cancellationToken"/> fires, which ends the subscription in Home
+    /// Assistant too. The connection closing ends it with an <see cref="IOException"/>.
+    /// </summary>
+    /// <exception cref="HomeAssistantException">Not connected, no answer, or Home Assistant refused it.</exception>
+    internal async IAsyncEnumerable<JsonElement> SubscribeAsync(JsonObject message, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        var calls = CurrentCalls();
+        (int Id, ChannelReader<JsonElement> Events) subscription;
+        try
+        {
+            subscription = await calls.SubscribeAsync(message, cancellationToken);
+        }
+        catch (Exception ex) when (ex is IOException or TimeoutException)
+        {
+            throw new HomeAssistantException("Home Assistant did not answer.", ex);
+        }
+
+        try
+        {
+            await foreach (var @event in subscription.Events.ReadAllAsync(cancellationToken))
+            {
+                yield return @event;
+            }
+        }
+        finally
+        {
+            if (calls.EndSubscription(subscription.Id))
+            {
+                try
+                {
+                    // The caller has gone, so not its token: the request's own timeout bounds this.
+                    await calls.RequestAsync(new JsonObject { ["type"] = "unsubscribe_events", ["subscription"] = subscription.Id }, CancellationToken.None);
+                }
+                catch (Exception ex) when (ex.IsRecoverable(CancellationToken.None))
+                {
+                    LogUnsubscribeFailed(logger, ex);
+                }
+            }
+        }
+    }
+
+    private Calls CurrentCalls()
+    {
+        lock (_gate)
+        {
+            return _calls ?? throw new HomeAssistantException("Not connected to Home Assistant.");
         }
     }
 
@@ -308,7 +371,11 @@ public sealed partial class HomeAssistantConnection(
             {
                 if (TypeOf(message) == "event" && message.TryGetProperty("event", out var @event))
                 {
-                    OnEvent(@event, registryChanged);
+                    // An event of a subscription someone is reading (live view) goes to them; the rest are changes.
+                    if (!(message.TryGetProperty("id", out var subscription) && subscription.TryGetInt32(out var subscriptionId) && calls.Deliver(subscriptionId, @event)))
+                    {
+                        OnEvent(@event, registryChanged);
+                    }
                 }
                 else if (message.ValueKind == JsonValueKind.Object && message.TryGetProperty("id", out var id) && id.TryGetInt32(out var number))
                 {
@@ -357,14 +424,41 @@ public sealed partial class HomeAssistantConnection(
     private sealed class Calls(IHomeAssistantSocket socket, TimeProvider time, TimeSpan timeout)
     {
         private readonly ConcurrentDictionary<int, TaskCompletionSource<JsonElement>> _pending = new();
+        private readonly ConcurrentDictionary<int, Channel<JsonElement>> _subscriptions = new();
         private int _nextId;
 
         /// <summary>The answer's <c>result</c>.</summary>
         /// <exception cref="HomeAssistantException">Home Assistant answered with an error.</exception>
         /// <exception cref="TimeoutException">No answer in time; the connection is taken as lost.</exception>
-        public async Task<JsonElement> RequestAsync(JsonObject message, CancellationToken cancellationToken)
+        public Task<JsonElement> RequestAsync(JsonObject message, CancellationToken cancellationToken) =>
+            SendAsync(Interlocked.Increment(ref _nextId), message, cancellationToken);
+
+        /// <summary>A request whose events follow its answer under the same id. Listening starts before it is sent, so none is missed.</summary>
+        public async Task<(int Id, ChannelReader<JsonElement> Events)> SubscribeAsync(JsonObject message, CancellationToken cancellationToken)
         {
             var id = Interlocked.Increment(ref _nextId);
+            var events = Channel.CreateUnbounded<JsonElement>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = true });
+            _subscriptions[id] = events;
+            try
+            {
+                await SendAsync(id, message, cancellationToken);
+            }
+            catch
+            {
+                _subscriptions.TryRemove(id, out _);
+                throw;
+            }
+
+            return (id, events.Reader);
+        }
+
+        public bool Deliver(int id, JsonElement @event) => _subscriptions.TryGetValue(id, out var events) && events.Writer.TryWrite(@event);
+
+        /// <summary>Stops listening; false when the subscription had already ended with the connection.</summary>
+        public bool EndSubscription(int id) => _subscriptions.TryRemove(id, out _);
+
+        private async Task<JsonElement> SendAsync(int id, JsonObject message, CancellationToken cancellationToken)
+        {
             message["id"] = id;
             var answer = new TaskCompletionSource<JsonElement>(TaskCreationOptions.RunContinuationsAsynchronously);
             _pending[id] = answer;
@@ -412,6 +506,14 @@ public sealed partial class HomeAssistantConnection(
                     answer.TrySetException(new IOException("The connection to Home Assistant closed."));
                 }
             }
+
+            foreach (var id in _subscriptions.Keys)
+            {
+                if (_subscriptions.TryRemove(id, out var events))
+                {
+                    events.Writer.TryComplete(new IOException("The connection to Home Assistant closed."));
+                }
+            }
         }
     }
 
@@ -435,6 +537,9 @@ public sealed partial class HomeAssistantConnection(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Home Assistant could not do {Domain}.{Service}: {Reason}")]
     private static partial void LogActionFailed(ILogger logger, string domain, string service, string reason);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Could not end a subscription in Home Assistant")]
+    private static partial void LogUnsubscribeFailed(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Home Assistant had no camera still ({Status})")]
     private static partial void LogCameraRefused(ILogger logger, int status);

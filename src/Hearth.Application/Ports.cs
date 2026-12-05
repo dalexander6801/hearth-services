@@ -146,6 +146,34 @@ public interface IDoorCamera
     Task<CameraImage?> SnapshotAsync(CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// The cameras: their stills, and live view. Live view is WebRTC between the panel and the camera; this only
+/// carries what the two sides must tell each other to connect.
+/// </summary>
+public interface ICameras
+{
+    /// <summary>The camera's latest still, or null when there is no such camera, no recording, or it did not answer.</summary>
+    Task<CameraImage?> SnapshotAsync(string cameraId, CancellationToken cancellationToken);
+
+    /// <summary>How to set up the connection for the camera's live view; null when it has none.</summary>
+    Task<LiveConfig?> LiveConfigAsync(string cameraId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Sends the panel's offer and gives what the camera's side sends back until <paramref name="cancellationToken"/>
+    /// ends the live view. Problems arrive as an error signal, which is the last.
+    /// </summary>
+    IAsyncEnumerable<LiveSignal> LiveAsync(string cameraId, string offer, CancellationToken cancellationToken);
+
+    /// <summary>One of the panel's network candidates for the live view <paramref name="sessionId"/>; false when there is no such camera.</summary>
+    Task<bool> LiveCandidateAsync(string cameraId, string sessionId, IceCandidate candidate, CancellationToken cancellationToken);
+}
+
+public static class CameraSnapshot
+{
+    /// <summary>The address of a camera's still for the panel; <paramref name="version"/> changes when the picture does.</summary>
+    public static string Url(string cameraId, string version) => $"/api/cameras/{Uri.EscapeDataString(cameraId)}/snapshot?v={Uri.EscapeDataString(version)}";
+}
+
 public static class DoorSnapshot
 {
     /// <summary>Where the API serves <see cref="IDoorCamera.SnapshotAsync"/>.</summary>
