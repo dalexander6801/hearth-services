@@ -108,6 +108,9 @@ done
 sudo rm -f /etc/systemd/system/hearth-speaker.service /etc/systemd/system/bluealsa.service.d/hearth.conf
 
 echo "== Kiosk service"
+# What lets the panel open a website over itself (a way back, a touch keyboard): see its page.js.
+sudo install -d /usr/local/lib/hearth/kiosk-extension
+sudo install -m 644 "$(dirname "$0")"/kiosk-extension/* /usr/local/lib/hearth/kiosk-extension/
 sudo install -m 644 "$(dirname "$0")/hearth-kiosk.service" /etc/systemd/system/hearth-kiosk.service
 # The deploy script restarts the kiosk; allow just that without a password.
 # Checked before it is installed: a broken sudoers file would lock sudo out entirely.

@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Hearth.Api;
 using Hearth.Application;
+using Hearth.Domain;
 using Hearth.Infrastructure;
 using Scalar.AspNetCore;
 
@@ -31,7 +32,10 @@ builder.Services.AddOpenApi();
 var app = builder.Build();
 
 var version = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "dev";
-app.Services.GetRequiredService<StateStore>().Update(state => state with { System = state.System with { Version = version.Split('+')[0] } });
+// Panel:NeighborhoodUrl is the neighborhood's website, opened over the panel by the kiosk browser.
+var neighborhood = SystemState.SiteUrl(app.Configuration["Panel:NeighborhoodUrl"]);
+app.Services.GetRequiredService<StateStore>().Update(state =>
+    state with { System = state.System with { Version = version.Split('+')[0], NeighborhoodUrl = neighborhood } });
 app.Services.GetRequiredService<RoutineEngine>().Publish();
 
 app.UseRequestGuard();

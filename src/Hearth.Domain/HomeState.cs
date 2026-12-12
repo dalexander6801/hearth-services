@@ -42,7 +42,7 @@ public sealed record HomeState(
         HealthState.None,
         new TimersState([]),
         new RoutinesState([]),
-        new SystemState("", []));
+        new SystemState("", [], null));
 }
 
 // Lighting
@@ -1028,4 +1028,19 @@ public enum IntegrationStatus { Ok, Simulated, Degraded, Offline, NotConfigured 
 
 public sealed record Integration(string Id, string Name, IntegrationStatus Status, string? Detail);
 
-public sealed record SystemState(string Version, IReadOnlyList<Integration> Integrations);
+/// <param name="NeighborhoodUrl">
+/// The neighborhood's website, which the kiosk browser can open over the panel; null when not set.
+/// </param>
+public sealed record SystemState(string Version, IReadOnlyList<Integration> Integrations, string? NeighborhoodUrl)
+{
+    /// <summary>
+    /// The address the panel opens for a configured website, or null when it is not a web address.
+    /// Always https: a sign-in kept in a secure cookie does not survive on plain http.
+    /// </summary>
+    public static string? SiteUrl(string? configured) =>
+        Uri.TryCreate(configured?.Trim(), UriKind.Absolute, out var uri)
+        && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+        && uri.Host.Contains('.', StringComparison.Ordinal)
+            ? new UriBuilder(uri) { Scheme = Uri.UriSchemeHttps, Port = uri.Scheme == Uri.UriSchemeHttps && !uri.IsDefaultPort ? uri.Port : -1 }.Uri.AbsoluteUri
+            : null;
+}

@@ -28,11 +28,14 @@ ExecStartPre=/bin/sh -c 'for i in $(seq 60); do curl -fs -o /dev/null http://loc
 # "systemctl restart" (deploy.ps1) returns at once. -s lets Ctrl+Alt+Fn switch to a console when a
 # keyboard is attached for maintenance. ?speaker makes this browser the panel's own Spotify speaker
 # (hearth-ui's panelSpeaker.ts); its sound goes through the session's PipeWire to the Bluetooth speaker.
+# The extension (kiosk-extension/, installed by provision.sh) lets the panel open a website over itself.
 ExecStart=/bin/sh -c 'until grep -qsx connected /sys/class/drm/card*-*/status; do sleep 2; done; \
   exec /usr/bin/cage -s -- /usr/bin/chromium \
   --kiosk --ozone-platform=wayland \
   --no-first-run --noerrdialogs --disable-infobars --disable-session-crashed-bubble \
-  --disable-pinch --overscroll-history-navigation=0 --disable-features=Translate \
+  --disable-pinch --overscroll-history-navigation=0 \
+  --disable-features=Translate,DisableLoadExtensionCommandLineSwitch \
+  --load-extension=/usr/local/lib/hearth/kiosk-extension \
   --autoplay-policy=no-user-gesture-required \
   --password-store=basic \
   http://localhost:8080/?speaker'

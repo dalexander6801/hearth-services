@@ -6,6 +6,19 @@ namespace Hearth.Application.Tests;
 public class DomainRulesTests
 {
     [Theory]
+    [InlineData("https://neighbors.example.org", "https://neighbors.example.org/")]
+    [InlineData(" https://neighbors.example.org/events ", "https://neighbors.example.org/events")]
+    [InlineData("http://neighbors.example.org", "https://neighbors.example.org/")]
+    [InlineData("https://neighbors.example.org:8443/", "https://neighbors.example.org:8443/")]
+    [InlineData("neighbors.example.org", null)]
+    [InlineData("ftp://neighbors.example.org", null)]
+    [InlineData("https://localhost", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void A_website_for_the_panel_is_an_https_address_or_nothing(string? configured, string? expected) =>
+        SystemState.SiteUrl(configured).ShouldBe(expected);
+
+    [Theory]
     [InlineData(70.4, 70)]
     [InlineData(70.6, 71)]
     [InlineData(10, 50)]

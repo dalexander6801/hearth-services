@@ -206,5 +206,6 @@ public sealed class ContractTests(HearthApp app) : IClassFixture<HearthApp>
 
         "system", "system.version", "system.integrations",
         "system.integrations[].id", "system.integrations[].name", "system.integrations[].status", "system.integrations[].detail",
+        "system.neighborhoodUrl",
     ];
 }

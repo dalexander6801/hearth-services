@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Hearth kiosk",
+  "version": "1.0",
+  "description": "Lets the Hearth panel open a website over itself: a way back, a touch keyboard, and a return to the panel when nobody is using it.",
+  "permissions": ["alarms", "storage"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["page.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
