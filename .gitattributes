@@ -1,2 +1,4 @@
 *.sh text eol=lf
 *.service text eol=lf
+# Installed on the Pi as they are.
+deploy/pi/kiosk-extension/* text eol=lf
