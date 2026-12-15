@@ -2,7 +2,8 @@
 # One-time setup of a Raspberry Pi OS (64-bit, Bookworm) install as the Hearth panel. Works on the
 # Lite edition and on the desktop edition; on the desktop edition it turns off the desktop login
 # (LightDM) so the kiosk owns the screen from the next boot. The desktop stays installed. To get
-# it back:   sudo systemctl disable hearth-kiosk && sudo systemctl enable lightdm && sudo reboot
+# it back:   sudo systemctl disable hearth-kiosk && sudo systemctl unmask lightdm &&
+#   sudo systemctl enable lightdm && sudo reboot
 #
 # Run on the Pi as the login user:   bash provision.sh
 # Safe to run again. Changes take effect at the next reboot.
@@ -121,9 +122,11 @@ sudo visudo -cqf "$sudoers"
 sudo install -m 440 -o root -g root "$sudoers" /etc/sudoers.d/hearth-kiosk
 rm -f "$sudoers"
 # A desktop login (LightDM on the desktop edition) would fight the kiosk for the screen.
+# Masked as well as disabled: an update of the lightdm package links it back in as the display manager.
 if [ -L /etc/systemd/system/display-manager.service ]; then
   manager="$(basename "$(readlink -f /etc/systemd/system/display-manager.service)" .service)"
   sudo systemctl disable "$manager"
+  sudo systemctl mask "$manager"
   echo "Turned off the desktop login ($manager) from the next boot."
 fi
 sudo systemctl daemon-reload
