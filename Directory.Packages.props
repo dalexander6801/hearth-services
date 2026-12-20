@@ -11,7 +11,7 @@
     <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
 
     <!-- API -->
-    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />
     <PackageVersion Include="Scalar.AspNetCore" Version="3.3.0" />
 
     <!-- Tests -->
