@@ -327,6 +327,8 @@ public sealed class HomeAssistantAdapterTests : IAsyncDisposable
     {
         await StartAsync();
         await ConnectedAsync();
+        // The cameras publish after the plugs that ConnectedAsync waits for, and report their health last.
+        await EventuallyAsync(() => Health(Integrations.Cameras).Status == IntegrationStatus.Ok);
 
         _store.Current.Cameras.Cameras.Select(c => c.Name).ShouldBe(["Front door", "Back yard"]);
         Health(Integrations.Cameras).Status.ShouldBe(IntegrationStatus.Ok);
