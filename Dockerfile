@@ -1,7 +1,7 @@
 # The Hearth API. Build from the repository root:
 #   docker build -t hearth-services .
 # Builds natively on the Pi (linux/arm64) as well as on x64.
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 WORKDIR /src
 
 # Restore first, so package downloads are cached between builds.
