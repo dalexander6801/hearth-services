@@ -17,7 +17,7 @@ COPY .editorconfig ./
 COPY src/ src/
 RUN dotnet publish src/Hearth.Api/Hearth.Api.csproj -c Release -o /app --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM mcr.microsoft.com/dotnet/aspnet:11.0
 WORKDIR /app
 COPY --from=build /app .
 # Loopback only: the API has no authentication, so it must never listen on the network by default.
